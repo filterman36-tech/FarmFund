@@ -1,0 +1,322 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Hardened Primitives
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'filterman36@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEntityType(val) {
+      return val is string && val in [
+        'Sole Proprietorship',
+        'Family LLC / Partnership',
+        'S-Corp / C-Corp',
+        'Cooperative',
+        'Nonprofit Farm / Trust',
+        'Tribal Enterprise'
+      ];
+    }
+
+    function isValidOperationType(val) {
+      return val is string && val in [
+        'Row Crops & Grain',
+        'Specialty Produce / Orchards',
+        'Livestock & Pasture',
+        'Dairy',
+        'Greenhouse / Hydroponics',
+        'Mixed / Diversified'
+      ];
+    }
+
+    function isValidApplicationStatus(val) {
+      return val is string && val in [
+        'draft',
+        'submitted',
+        'under_review',
+        'needs_info',
+        'approved',
+        'declined',
+        'withdrawn'
+      ];
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'fullName', 'farmName', 'entityType',
+        'state', 'county', 'phone', 'totalAcres', 'primaryOperation',
+        'yearsOperating', 'beginningFarmer', 'organicCertified',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid', 'email', 'fullName', 'farmName', 'entityType',
+        'state', 'county', 'phone', 'totalAcres', 'primaryOperation',
+        'yearsOperating', 'beginningFarmer', 'organicCertified',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+      data.farmName is string && data.farmName.size() <= 120 &&
+      isValidEntityType(data.entityType) &&
+      data.state is string && data.state.size() <= 40 &&
+      data.county is string && data.county.size() <= 80 &&
+      data.phone is string && data.phone.size() <= 30 && (data.phone == '' || data.phone.matches('^[0-9+()\\-\\s.]+$')) &&
+      data.totalAcres is number && data.totalAcres >= 0 && data.totalAcres <= 1000000 &&
+      isValidOperationType(data.primaryOperation) &&
+      data.yearsOperating is number && data.yearsOperating >= 0 && data.yearsOperating <= 150 &&
+      data.beginningFarmer is bool &&
+      data.organicCertified is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSavedGrant(data) {
+      return data.keys().hasAll(['ownerUid', 'grantId', 'grantTitle', 'deadline', 'createdAt']) &&
+      data.keys().hasOnly(['ownerUid', 'grantId', 'grantTitle', 'deadline', 'createdAt']) &&
+      isValidId(data.ownerUid) &&
+      isValidId(data.grantId) &&
+      data.grantTitle is string && data.grantTitle.size() >= 1 && data.grantTitle.size() <= 140 &&
+      data.deadline is string && data.deadline.size() <= 40 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidGrantApplication(data) {
+      return data.keys().hasAll([
+        'applicantUid', 'applicantEmail', 'referenceCode', 'grantId', 'grantTitle',
+        'grantCategory', 'status', 'farmName', 'entityType', 'state', 'county',
+        'contactPhone', 'primaryCommodity', 'yearsOperating', 'acresAffected',
+        'projectTitle', 'requestedAmount', 'matchingAmount', 'completionMonths',
+        'projectSummary', 'expectedImpact', 'budgetBreakdown', 'attestationAccepted',
+        'reviewerNotes', 'submittedAt', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'applicantUid', 'applicantEmail', 'referenceCode', 'grantId', 'grantTitle',
+        'grantCategory', 'status', 'farmName', 'entityType', 'state', 'county',
+        'contactPhone', 'primaryCommodity', 'yearsOperating', 'acresAffected',
+        'projectTitle', 'requestedAmount', 'matchingAmount', 'completionMonths',
+        'projectSummary', 'expectedImpact', 'budgetBreakdown', 'attestationAccepted',
+        'reviewerNotes', 'submittedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.applicantUid) &&
+      data.applicantEmail is string && data.applicantEmail.size() >= 3 && data.applicantEmail.size() <= 160 &&
+      data.referenceCode is string && data.referenceCode.size() <= 24 && data.referenceCode.matches('^FFN-[0-9]{4}-[A-Z0-9]{4,8}$') &&
+      isValidId(data.grantId) &&
+      data.grantTitle is string && data.grantTitle.size() >= 1 && data.grantTitle.size() <= 140 &&
+      data.grantCategory is string && data.grantCategory.size() >= 1 && data.grantCategory.size() <= 60 &&
+      isValidApplicationStatus(data.status) &&
+      data.farmName is string && data.farmName.size() <= 120 &&
+      isValidEntityType(data.entityType) &&
+      data.state is string && data.state.size() <= 40 &&
+      data.county is string && data.county.size() <= 80 &&
+      data.contactPhone is string && data.contactPhone.size() <= 30 && (data.contactPhone == '' || data.contactPhone.matches('^[0-9+()\\-\\s.]+$')) &&
+      data.primaryCommodity is string && data.primaryCommodity.size() <= 100 &&
+      data.yearsOperating is number && data.yearsOperating >= 0 && data.yearsOperating <= 150 &&
+      data.acresAffected is number && data.acresAffected >= 0 && data.acresAffected <= 1000000 &&
+      data.projectTitle is string && data.projectTitle.size() <= 140 &&
+      data.requestedAmount is number && data.requestedAmount >= 0 && data.requestedAmount <= 5000000 &&
+      data.matchingAmount is number && data.matchingAmount >= 0 && data.matchingAmount <= 5000000 &&
+      data.completionMonths is number && data.completionMonths >= 1 && data.completionMonths <= 60 &&
+      data.projectSummary is string && data.projectSummary.size() <= 2000 &&
+      data.expectedImpact is string && data.expectedImpact.size() <= 1500 &&
+      data.budgetBreakdown is string && data.budgetBreakdown.size() <= 1500 &&
+      data.attestationAccepted is bool &&
+      data.reviewerNotes is string && data.reviewerNotes.size() <= 1500 &&
+      (data.submittedAt == null || data.submittedAt is timestamp) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{userId} (PII strictly isolated to owner or admin)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == request.auth.uid &&
+        incoming().email.lower() == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'farmName', 'entityType', 'state', 'county',
+          'phone', 'totalAcres', 'primaryOperation', 'yearsOperating',
+          'beginningFarmer', 'organicCertified', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Saved Grants Subcollection (strictly scoped to owner)
+      match /savedGrants/{grantId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(grantId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId && existing().ownerUid == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(grantId) &&
+          isValidSavedGrant(incoming()) &&
+          request.auth.uid == userId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().grantId == grantId &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(grantId) &&
+          request.auth.uid == userId;
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // /applications/{applicationId} (Grant Applications)
+    // ------------------------------------------------------------------
+    match /applications/{applicationId} {
+      allow get: if isSignedIn() && isValidId(applicationId) &&
+        (existing().applicantUid == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (existing().applicantUid == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(applicationId) &&
+        isValidGrantApplication(incoming()) &&
+        incoming().applicantUid == request.auth.uid &&
+        incoming().applicantEmail.lower() == request.auth.token.email.lower() &&
+        incoming().reviewerNotes == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().status == 'draft' && incoming().submittedAt == null) ||
+          (incoming().status == 'submitted' &&
+           incoming().submittedAt == request.time &&
+           incoming().attestationAccepted == true &&
+           incoming().projectTitle.size() >= 3 &&
+           incoming().farmName.size() >= 2 &&
+           incoming().requestedAmount > 0 &&
+           incoming().projectSummary.size() >= 20)
+        );
+
+      allow update: if isVerified() &&
+        isValidId(applicationId) &&
+        isValidGrantApplication(incoming()) &&
+        incoming().applicantUid == existing().applicantUid &&
+        incoming().applicantEmail == existing().applicantEmail &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().grantId == existing().grantId &&
+        incoming().grantTitle == existing().grantTitle &&
+        incoming().grantCategory == existing().grantCategory &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Admin Review & Decision
+          (isAdmin() &&
+            incoming().status in ['submitted', 'under_review', 'needs_info', 'approved', 'declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewerNotes', 'updatedAt'])) ||
+
+          // Action 2: Applicant saves edits to a Draft or Submits it
+          (existing().applicantUid == request.auth.uid &&
+            existing().status == 'draft' &&
+            incoming().reviewerNotes == existing().reviewerNotes &&
+            (
+              (incoming().status == 'draft' && incoming().submittedAt == null) ||
+              (incoming().status == 'submitted' &&
+               incoming().submittedAt == request.time &&
+               incoming().attestationAccepted == true &&
+               incoming().projectTitle.size() >= 3 &&
+               incoming().farmName.size() >= 2 &&
+               incoming().requestedAmount > 0 &&
+               incoming().projectSummary.size() >= 20)
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'farmName', 'entityType', 'state', 'county', 'contactPhone',
+              'primaryCommodity', 'yearsOperating', 'acresAffected', 'projectTitle',
+              'requestedAmount', 'matchingAmount', 'completionMonths', 'projectSummary',
+              'expectedImpact', 'budgetBreakdown', 'attestationAccepted', 'submittedAt', 'updatedAt'
+            ])) ||
+
+          // Action 3: Applicant revises & resubmits an application flagged needs_info
+          (existing().applicantUid == request.auth.uid &&
+            existing().status == 'needs_info' &&
+            incoming().status == 'submitted' &&
+            incoming().attestationAccepted == true &&
+            incoming().submittedAt == request.time &&
+            incoming().reviewerNotes == existing().reviewerNotes &&
+            incoming().projectTitle.size() >= 3 &&
+            incoming().farmName.size() >= 2 &&
+            incoming().requestedAmount > 0 &&
+            incoming().projectSummary.size() >= 20 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'farmName', 'entityType', 'state', 'county', 'contactPhone',
+              'primaryCommodity', 'yearsOperating', 'acresAffected', 'projectTitle',
+              'requestedAmount', 'matchingAmount', 'completionMonths', 'projectSummary',
+              'expectedImpact', 'budgetBreakdown', 'attestationAccepted', 'submittedAt', 'updatedAt'
+            ])) ||
+
+          // Action 4: Applicant withdraws an active application
+          (existing().applicantUid == request.auth.uid &&
+            existing().status in ['submitted', 'under_review', 'needs_info'] &&
+            incoming().status == 'withdrawn' &&
+            incoming().reviewerNotes == existing().reviewerNotes &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(applicationId) &&
+        ((existing().applicantUid == request.auth.uid && existing().status == 'draft') || isAdmin());
+    }
+
+    // ------------------------------------------------------------------
+    // /admins/{userId} (Read-only role lookup; never client-writable)
+    // ------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

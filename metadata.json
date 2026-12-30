@@ -1,0 +1,6 @@
+{
+  "name": "FarmFundNow",
+  "description": "Agricultural grants platform where farmers, ranchers, and growers can sign up, check eligibility, and apply for grants online.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

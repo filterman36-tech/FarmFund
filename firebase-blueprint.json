@@ -1,0 +1,372 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private grower profile and farm operation details owned by an authenticated applicant.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified account email address."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Applicant full legal name."
+        },
+        "farmName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Farm, ranch, or agribusiness name."
+        },
+        "entityType": {
+          "type": "string",
+          "enum": [
+            "Sole Proprietorship",
+            "Family LLC / Partnership",
+            "S-Corp / C-Corp",
+            "Cooperative",
+            "Nonprofit Farm / Trust",
+            "Tribal Enterprise"
+          ],
+          "description": "Legal operating structure."
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "US state or region of operation."
+        },
+        "county": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "County or parish where the farm is located."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30,
+          "pattern": "^[0-9+()\\-\\s\\.]*$",
+          "description": "Contact phone number."
+        },
+        "totalAcres": {
+          "type": "number",
+          "description": "Total managed acreage (0 to 1,000,000)."
+        },
+        "primaryOperation": {
+          "type": "string",
+          "enum": [
+            "Row Crops & Grain",
+            "Specialty Produce / Orchards",
+            "Livestock & Pasture",
+            "Dairy",
+            "Greenhouse / Hydroponics",
+            "Mixed / Diversified"
+          ],
+          "description": "Primary agricultural enterprise category."
+        },
+        "yearsOperating": {
+          "type": "number",
+          "description": "Years of active farming operation (0 to 150)."
+        },
+        "beginningFarmer": {
+          "type": "boolean",
+          "description": "Whether operator has farmed 10 years or fewer."
+        },
+        "organicCertified": {
+          "type": "boolean",
+          "description": "Whether operation holds certified organic status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "fullName",
+        "farmName",
+        "entityType",
+        "state",
+        "county",
+        "phone",
+        "totalAcres",
+        "primaryOperation",
+        "yearsOperating",
+        "beginningFarmer",
+        "organicCertified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedGrant": {
+      "title": "SavedGrant",
+      "description": "Grant program bookmarked by an applicant for later review.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the applicant."
+        },
+        "grantId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Catalog identifier for the saved grant."
+        },
+        "grantTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Display title of the saved grant."
+        },
+        "deadline": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO date or formatted closing date string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": ["ownerUid", "grantId", "grantTitle", "deadline", "createdAt"]
+    },
+    "GrantApplication": {
+      "title": "GrantApplication",
+      "description": "Online agricultural grant application submitted or drafted by a registered farm client.",
+      "type": "object",
+      "properties": {
+        "applicantUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable Firebase Auth UID of the applicant."
+        },
+        "applicantEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Immutable verified email of the applicant."
+        },
+        "referenceCode": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^FFN-[0-9]{4}-[A-Z0-9]{4,8}$",
+          "description": "Human-readable tracking reference code."
+        },
+        "grantId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Grant program identifier."
+        },
+        "grantTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Grant program display title."
+        },
+        "grantCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Grant program category."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "submitted",
+            "under_review",
+            "needs_info",
+            "approved",
+            "declined",
+            "withdrawn"
+          ],
+          "description": "Lifecycle status of the grant application."
+        },
+        "farmName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Legal farm or ranch name."
+        },
+        "entityType": {
+          "type": "string",
+          "enum": [
+            "Sole Proprietorship",
+            "Family LLC / Partnership",
+            "S-Corp / C-Corp",
+            "Cooperative",
+            "Nonprofit Farm / Trust",
+            "Tribal Enterprise"
+          ],
+          "description": "Legal business entity structure."
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "State of farm operation."
+        },
+        "county": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "County of farm operation."
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 30,
+          "pattern": "^[0-9+()\\-\\s\\.]*$",
+          "description": "Applicant phone number."
+        },
+        "primaryCommodity": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Primary crop, livestock, or agricultural product."
+        },
+        "yearsOperating": {
+          "type": "number",
+          "description": "Years operating (0 to 150)."
+        },
+        "acresAffected": {
+          "type": "number",
+          "description": "Acres directly impacted by the proposed grant project."
+        },
+        "projectTitle": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Short title describing the funded project."
+        },
+        "requestedAmount": {
+          "type": "number",
+          "description": "Grant dollar amount requested (USD)."
+        },
+        "matchingAmount": {
+          "type": "number",
+          "description": "Applicant cost-share contribution (USD)."
+        },
+        "completionMonths": {
+          "type": "number",
+          "description": "Estimated months to complete project (1 to 60)."
+        },
+        "projectSummary": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Detailed narrative describing the problem and implementation plan."
+        },
+        "expectedImpact": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Measurable production, financial, or conservation outcomes."
+        },
+        "budgetBreakdown": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Itemized cost breakdown of grant and matching funds."
+        },
+        "attestationAccepted": {
+          "type": "boolean",
+          "description": "Applicant certification that submitted information is accurate."
+        },
+        "reviewerNotes": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Review feedback written strictly by authorized grant administrators."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission, or null while draft."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "applicantUid",
+        "applicantEmail",
+        "referenceCode",
+        "grantId",
+        "grantTitle",
+        "grantCategory",
+        "status",
+        "farmName",
+        "entityType",
+        "state",
+        "county",
+        "contactPhone",
+        "primaryCommodity",
+        "yearsOperating",
+        "acresAffected",
+        "projectTitle",
+        "requestedAmount",
+        "matchingAmount",
+        "completionMonths",
+        "projectSummary",
+        "expectedImpact",
+        "budgetBreakdown",
+        "attestationAccepted",
+        "reviewerNotes",
+        "submittedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Read-only marker document designating a grant review administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authorized reviewer."
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private farm profile documents containing applicant contact PII."
+    },
+    "/users/{userId}/savedGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/SavedGrant" },
+      "description": "Saved grant bookmarks private to each applicant."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/GrantApplication" },
+      "description": "Online agricultural grant applications scoped strictly to owner or verified admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Server-managed administrator role records."
+    }
+  }
+}

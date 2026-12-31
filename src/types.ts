@@ -62,6 +62,36 @@ export const GRANT_CATEGORIES: GrantCategory[] = [
   'Renewable Energy',
 ];
 
+export type SponsorType = 'Federal' | 'State' | 'Private Foundation' | 'Cooperative Fund';
+
+export const GRANT_SPONSOR_TYPES: SponsorType[] = [
+  'Federal',
+  'State',
+  'Private Foundation',
+  'Cooperative Fund',
+];
+
+export type GrantMotif =
+  | 'irrigation'
+  | 'soil'
+  | 'greenhouse'
+  | 'pasture'
+  | 'seed'
+  | 'solar'
+  | 'coldchain'
+  | 'watershed';
+
+export const GRANT_MOTIFS: GrantMotif[] = [
+  'irrigation',
+  'soil',
+  'greenhouse',
+  'pasture',
+  'seed',
+  'solar',
+  'coldchain',
+  'watershed',
+];
+
 export interface UserProfile {
   uid: string;
   email: string;
@@ -154,5 +184,6 @@ export interface GrantProgram {
   motif: 'irrigation' | 'soil' | 'greenhouse' | 'pasture' | 'seed' | 'solar' | 'coldchain' | 'watershed';
 }
 
-export type ActiveView = 'landing' | 'portal' | 'apply';
+export type ActiveView = 'landing' | 'portal' | 'apply' | 'admin' | 'admin-login';
 export type PortalTab = 'applications' | 'saved' | 'profile' | 'review';
+export type AdminTab = 'overview' | 'users' | 'grants' | 'applications' | 'security';

@@ -31,10 +31,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.email_verified == true && request.auth.token.email == 'filterman36@gmail.com') ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerified() &&
+        request.auth.token.email.lower() == 'admin@farmfundnow.com';
     }
 
     function isValidEntityType(val) {
@@ -56,6 +54,39 @@ service cloud.firestore {
         'Dairy',
         'Greenhouse / Hydroponics',
         'Mixed / Diversified'
+      ];
+    }
+
+    function isValidSponsorType(val) {
+      return val is string && val in [
+        'Federal',
+        'State',
+        'Private Foundation',
+        'Cooperative Fund'
+      ];
+    }
+
+    function isValidGrantCategory(val) {
+      return val is string && val in [
+        'Irrigation & Water',
+        'Soil Health',
+        'Greenhouse & Tech',
+        'Livestock & Pasture',
+        'Beginning Farmers',
+        'Renewable Energy'
+      ];
+    }
+
+    function isValidGrantMotif(val) {
+      return val is string && val in [
+        'irrigation',
+        'soil',
+        'greenhouse',
+        'pasture',
+        'seed',
+        'solar',
+        'coldchain',
+        'watershed'
       ];
     }
 
@@ -113,6 +144,63 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidGrantProgram(data) {
+      return data.keys().hasAll([
+        'id', 'code', 'title', 'sponsor', 'sponsorType', 'category',
+        'fundingMin', 'fundingMax', 'costSharePercent', 'deadline',
+        'deadlineLabel', 'closingSoon', 'minAcres', 'maxYearsExperience',
+        'eligibleOperations', 'summary', 'description', 'eligibilityHighlights',
+        'requiredDocuments', 'imageUrl', 'imageAlt', 'motif',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'code', 'title', 'sponsor', 'sponsorType', 'category',
+        'fundingMin', 'fundingMax', 'costSharePercent', 'deadline',
+        'deadlineLabel', 'closingSoon', 'minAcres', 'maxYearsExperience',
+        'eligibleOperations', 'summary', 'description', 'eligibilityHighlights',
+        'requiredDocuments', 'imageUrl', 'imageAlt', 'motif',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.code is string && data.code.size() >= 2 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9\\-]+$') &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+      data.sponsor is string && data.sponsor.size() >= 2 && data.sponsor.size() <= 140 &&
+      isValidSponsorType(data.sponsorType) &&
+      isValidGrantCategory(data.category) &&
+      data.fundingMin is number && data.fundingMin >= 0 && data.fundingMin <= 5000000 &&
+      data.fundingMax is number && data.fundingMax >= data.fundingMin && data.fundingMax <= 5000000 &&
+      data.costSharePercent is number && data.costSharePercent >= 0 && data.costSharePercent <= 100 &&
+      data.deadline is string && data.deadline.size() == 10 && data.deadline.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+      data.deadlineLabel is string && data.deadlineLabel.size() >= 3 && data.deadlineLabel.size() <= 40 &&
+      data.closingSoon is bool &&
+      data.minAcres is number && data.minAcres >= 0 && data.minAcres <= 1000000 &&
+      (data.maxYearsExperience == null || (data.maxYearsExperience is number && data.maxYearsExperience >= 0 && data.maxYearsExperience <= 150)) &&
+      data.eligibleOperations is list &&
+        data.eligibleOperations.size() >= 1 &&
+        data.eligibleOperations.size() <= 6 &&
+        data.eligibleOperations[0] is string &&
+        data.eligibleOperations.hasOnly([
+          'Row Crops & Grain',
+          'Specialty Produce / Orchards',
+          'Livestock & Pasture',
+          'Dairy',
+          'Greenhouse / Hydroponics',
+          'Mixed / Diversified'
+        ]) &&
+      data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 300 &&
+      data.description is string && data.description.size() >= 20 && data.description.size() <= 2000 &&
+      data.eligibilityHighlights is list &&
+        data.eligibilityHighlights.size() <= 12 &&
+        (data.eligibilityHighlights.size() == 0 || (data.eligibilityHighlights[0] is string && data.eligibilityHighlights[0].size() <= 300)) &&
+      data.requiredDocuments is list &&
+        data.requiredDocuments.size() <= 12 &&
+        (data.requiredDocuments.size() == 0 || (data.requiredDocuments[0] is string && data.requiredDocuments[0].size() <= 300)) &&
+      data.imageUrl is string && data.imageUrl.size() <= 300 && (data.imageUrl == '' || data.imageUrl.matches('^(/|https://).*')) &&
+      data.imageAlt is string && data.imageAlt.size() <= 200 &&
+      isValidGrantMotif(data.motif) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     function isValidGrantApplication(data) {
       return data.keys().hasAll([
         'applicantUid', 'applicantEmail', 'referenceCode', 'grantId', 'grantTitle',
@@ -159,7 +247,7 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // /users/{userId} (PII strictly isolated to owner or admin)
+    // /users/{userId} (PII strictly isolated to owner or verified admin)
     // ------------------------------------------------------------------
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
@@ -168,27 +256,41 @@ service cloud.firestore {
       allow create: if isVerified() &&
         isValidId(userId) &&
         isValidUserProfile(incoming()) &&
-        request.auth.uid == userId &&
-        incoming().uid == request.auth.uid &&
-        incoming().email.lower() == request.auth.token.email.lower() &&
+        incoming().uid == userId &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (
+          (request.auth.uid == userId &&
+            incoming().email.lower() == request.auth.token.email.lower()) ||
+          isAdmin()
+        );
 
       allow update: if isVerified() &&
         isValidId(userId) &&
         isValidUserProfile(incoming()) &&
-        request.auth.uid == userId &&
         incoming().uid == existing().uid &&
-        incoming().email == existing().email &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'fullName', 'farmName', 'entityType', 'state', 'county',
-          'phone', 'totalAcres', 'primaryOperation', 'yearsOperating',
-          'beginningFarmer', 'organicCertified', 'updatedAt'
-        ]);
+        (
+          (request.auth.uid == userId &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'farmName', 'entityType', 'state', 'county',
+              'phone', 'totalAcres', 'primaryOperation', 'yearsOperating',
+              'beginningFarmer', 'organicCertified', 'updatedAt'
+            ])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'fullName', 'farmName', 'entityType', 'state', 'county',
+              'phone', 'totalAcres', 'primaryOperation', 'yearsOperating',
+              'beginningFarmer', 'organicCertified', 'updatedAt'
+            ]))
+        );
 
-      allow delete: if false;
+      allow delete: if isVerified() &&
+        isValidId(userId) &&
+        isAdmin() &&
+        userId != request.auth.uid;
 
       // Saved Grants Subcollection (strictly scoped to owner)
       match /savedGrants/{grantId} {
@@ -211,6 +313,41 @@ service cloud.firestore {
           isValidId(grantId) &&
           request.auth.uid == userId;
       }
+    }
+
+    // ------------------------------------------------------------------
+    // /grants/{grantId} (Public catalog metadata; admin-only writes)
+    // ------------------------------------------------------------------
+    match /grants/{grantId} {
+      allow get: if isValidId(grantId);
+      allow list: if true;
+
+      allow create: if isVerified() &&
+        isValidId(grantId) &&
+        isValidGrantProgram(incoming()) &&
+        isAdmin() &&
+        incoming().id == grantId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(grantId) &&
+        isValidGrantProgram(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'title', 'sponsor', 'sponsorType', 'category',
+          'fundingMin', 'fundingMax', 'costSharePercent', 'deadline',
+          'deadlineLabel', 'closingSoon', 'minAcres', 'maxYearsExperience',
+          'eligibleOperations', 'summary', 'description', 'eligibilityHighlights',
+          'requiredDocuments', 'imageUrl', 'imageAlt', 'motif', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() &&
+        isValidId(grantId) &&
+        isAdmin();
     }
 
     // ------------------------------------------------------------------

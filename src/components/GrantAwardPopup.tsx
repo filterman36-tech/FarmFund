@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { GRANT_PROGRAMS } from '../data/grants';
 import { formatCurrency } from '../lib/validation';
 import type { GrantProgram } from '../types';
 
@@ -118,10 +117,11 @@ function shuffleAwards(items: AwardNotice[]): AwardNotice[] {
 
 interface GrantAwardPopupProps {
   enabled: boolean;
+  grants: GrantProgram[];
   onInspectGrant: (grant: GrantProgram) => void;
 }
 
-export function GrantAwardPopup({ enabled, onInspectGrant }: GrantAwardPopupProps) {
+export function GrantAwardPopup({ enabled, grants, onInspectGrant }: GrantAwardPopupProps) {
   const queue = useMemo(() => shuffleAwards(SAMPLE_AWARDS), []);
   const [dismissedForSession, setDismissedForSession] = useState(false);
   const [index, setIndex] = useState(0);
@@ -159,13 +159,13 @@ export function GrantAwardPopup({ enabled, onInspectGrant }: GrantAwardPopupProp
   if (!enabled || dismissedForSession || !visible) return null;
 
   const current = queue[index];
-  const matchedGrant = GRANT_PROGRAMS.find((g) => g.id === current.grantId);
+  const matchedGrant = grants.find((g) => g.id === current.grantId);
 
   return (
     <aside
       aria-live="polite"
       aria-label="Recent grant award announcement"
-      className="fixed bottom-5 left-5 z-40 max-w-xs sm:max-w-sm w-[calc(100vw-2.5rem)] bg-surface border border-line rounded-xl shadow-lg p-4 transition-all duration-200"
+      className="fixed bottom-4 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-auto z-40 sm:w-full sm:max-w-sm bg-surface border border-line rounded-xl shadow-lg p-4 mb-[env(safe-area-inset-bottom)] transition-all duration-200"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

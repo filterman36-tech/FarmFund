@@ -5,7 +5,6 @@ import type { ActiveView, PortalTab } from '../types';
 
 interface HeaderProps {
   user: FirebaseUser | null;
-  isAdmin: boolean;
   activeView: ActiveView;
   onNavigateLanding: (sectionId?: string) => void;
   onOpenPortal: (tab?: PortalTab) => void;
@@ -15,7 +14,6 @@ interface HeaderProps {
 
 export function Header({
   user,
-  isAdmin,
   activeView,
   onNavigateLanding,
   onOpenPortal,
@@ -32,15 +30,32 @@ export function Header({
         setMenuOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setMobileNavOpen(false);
+      }
+    }
+    function handleResize() {
+      if (window.innerWidth >= 768) {
+        setMobileNavOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    };
   }, []);
 
   const firstName = user?.displayName?.split(' ')[0] || user?.email?.split('@')[0] || 'Account';
 
   return (
-    <header className="sticky top-0 z-40 bg-canvas/95 backdrop-blur-sm border-b border-line">
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-40 bg-canvas/95 backdrop-blur-sm border-b border-line pt-[env(safe-area-inset-top)]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 lg:gap-8">
         {/* Zone 1: Single-element brand wordmark */}
         <button
           type="button"
@@ -48,13 +63,13 @@ export function Header({
             setMobileNavOpen(false);
             onNavigateLanding();
           }}
-          className="font-display text-xl font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer hover:text-forest transition-colors"
+          className="font-display text-lg sm:text-xl font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer hover:text-forest transition-colors"
         >
           FarmFundNow
         </button>
 
         {/* Zone 2: 4 concise single-line navigation links */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-muted">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-4 lg:gap-7 text-sm font-medium text-muted">
           <button
             type="button"
             onClick={() => onNavigateLanding('grants')}
@@ -135,18 +150,6 @@ export function Header({
                     <User className="w-4 h-4 text-muted" aria-hidden="true" />
                     Farm Profile
                   </button>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onOpenPortal('review');
-                      }}
-                      className="w-full text-left px-4 py-2 text-sm text-forest font-medium hover:bg-forest-soft transition-colors cursor-pointer"
-                    >
-                      Review Queue
-                    </button>
-                  )}
                   <div className="my-1 border-t border-line" />
                   <button
                     type="button"
@@ -177,7 +180,8 @@ export function Header({
         <button
           type="button"
           onClick={() => setMobileNavOpen((prev) => !prev)}
-          className="md:hidden p-2 text-ink hover:bg-subtle rounded-lg transition-colors shrink-0 cursor-pointer"
+          className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-ink hover:bg-subtle rounded-lg transition-colors shrink-0 cursor-pointer"
+          aria-expanded={mobileNavOpen}
           aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'}
         >
           {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -186,7 +190,7 @@ export function Header({
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
-        <div className="md:hidden border-t border-line bg-surface px-6 py-4 space-y-2">
+        <div className="md:hidden border-t border-line bg-surface px-4 sm:px-6 py-3 space-y-1 shadow-lg">
           <button
             type="button"
             onClick={() => {
@@ -231,18 +235,6 @@ export function Header({
           >
             My Applications
           </button>
-          {user && isAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNavOpen(false);
-                onOpenPortal('review');
-              }}
-              className="block w-full text-left py-2.5 text-sm font-medium text-forest"
-            >
-              Review Queue
-            </button>
-          )}
           <div className="pt-2 border-t border-line">
             {user ? (
               <button

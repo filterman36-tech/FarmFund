@@ -1,22 +1,22 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { FARM_OPERATION_TYPES, type FarmOperationType, type GrantProgram } from '../types';
-import { GRANT_PROGRAMS } from '../data/grants';
 import { formatCurrency } from '../lib/validation';
 
 interface EligibilityCheckerProps {
+  grants: GrantProgram[];
   onApplyGrant: (grant: GrantProgram) => void;
   onInspectGrant: (grant: GrantProgram) => void;
 }
 
-export function EligibilityChecker({ onApplyGrant, onInspectGrant }: EligibilityCheckerProps) {
+export function EligibilityChecker({ grants, onApplyGrant, onInspectGrant }: EligibilityCheckerProps) {
   const [operation, setOperation] = useState<FarmOperationType>('Specialty Produce / Orchards');
   const [acres, setAcres] = useState<number>(25);
   const [yearsFarming, setYearsFarming] = useState<number>(6);
   const [priority, setPriority] = useState<'Any' | 'Low Cost-Share' | 'Large Capital'>('Any');
 
   const matches = useMemo(() => {
-    return GRANT_PROGRAMS.filter((grant) => {
+    return grants.filter((grant) => {
       if (!grant.eligibleOperations.includes(operation)) return false;
       if (acres < grant.minAcres) return false;
       if (grant.maxYearsExperience !== null && yearsFarming > grant.maxYearsExperience) {
@@ -26,15 +26,15 @@ export function EligibilityChecker({ onApplyGrant, onInspectGrant }: Eligibility
       if (priority === 'Large Capital' && grant.fundingMax < 85000) return false;
       return true;
     }).sort((a, b) => b.fundingMax - a.fundingMax);
-  }, [operation, acres, yearsFarming, priority]);
+  }, [grants, operation, acres, yearsFarming, priority]);
 
   return (
-    <section id="eligibility" className="max-w-7xl mx-auto px-6 py-20 border-t border-line">
-      <div className="grid lg:grid-cols-12 gap-12 items-start">
-        <div className="lg:col-span-5 space-y-6">
+    <section id="eligibility" className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 border-t border-line">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        <div className="lg:col-span-5 space-y-6 min-w-0">
           <div>
             <p className="text-xs font-medium text-forest mb-2">Interactive Pre-Screen</p>
-            <h2 className="text-3xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
+            <h2 className="text-2xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
               Check which programs fit your farm
             </h2>
             <p className="text-sm text-muted leading-relaxed mt-3">
@@ -95,13 +95,13 @@ export function EligibilityChecker({ onApplyGrant, onInspectGrant }: Eligibility
 
             <div>
               <span className="block text-sm font-medium text-ink mb-2">Funding preference</span>
-              <div className="flex flex-wrap gap-1.5 p-1 bg-subtle rounded-lg">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5 p-1 bg-subtle rounded-lg">
                 {(['Any', 'Low Cost-Share', 'Large Capital'] as const).map((option) => (
                   <button
                     key={option}
                     type="button"
                     onClick={() => setPriority(option)}
-                    className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                       priority === option
                         ? 'bg-surface text-ink shadow-xs'
                         : 'text-muted hover:text-ink'
@@ -115,7 +115,7 @@ export function EligibilityChecker({ onApplyGrant, onInspectGrant }: Eligibility
           </div>
         </div>
 
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 min-w-0">
           <div className="flex items-baseline justify-between pb-4 border-b border-line">
             <h3 className="text-lg font-display font-semibold text-ink">
               Eligible Grants

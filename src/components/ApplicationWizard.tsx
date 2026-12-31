@@ -9,7 +9,6 @@ import {
   type GrantProgram,
   type UserProfile,
 } from '../types';
-import { GRANT_PROGRAMS } from '../data/grants';
 import {
   FIELD_LIMITS,
   US_STATES,
@@ -20,6 +19,7 @@ import {
 
 interface ApplicationWizardProps {
   grant: GrantProgram;
+  grants: GrantProgram[];
   existingApplication: GrantApplication | null;
   profile: UserProfile | null;
   isSaving: boolean;
@@ -37,6 +37,7 @@ const STEPS = [
 
 export function ApplicationWizard({
   grant,
+  grants,
   existingApplication,
   profile,
   isSaving,
@@ -56,10 +57,10 @@ export function ApplicationWizard({
     return categoriesToShow
       .map((category) => ({
         category,
-        programs: GRANT_PROGRAMS.filter((g) => g.category === category),
+        programs: grants.filter((g) => g.category === category),
       }))
       .filter((group) => group.programs.length > 0);
-  }, [categoryFilter]);
+  }, [grants, categoryFilter]);
 
   const handleChooseGrant = (nextGrant: GrantProgram) => {
     if (nextGrant.id === grant.id) return;
@@ -156,25 +157,25 @@ export function ApplicationWizard({
   };
 
   return (
-    <main className="max-w-4xl mx-auto px-6 py-10 sm:py-12">
+    <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 lg:py-12">
       <button
         type="button"
         onClick={onCancel}
-        className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink transition-colors mb-6 cursor-pointer"
+        className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink transition-colors mb-5 sm:mb-6 cursor-pointer min-h-[36px]"
       >
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         Back to Portal
       </button>
 
-      <div className="mb-8">
-        <p className="text-xs text-muted mb-2">
+      <div className="mb-6 sm:mb-8">
+        <p className="text-xs text-muted mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span className="font-mono">{grant.code}</span>
-          <span className="mx-1.5" aria-hidden="true">·</span>
+          <span aria-hidden="true">·</span>
           <span>{grant.category}</span>
-          <span className="mx-1.5" aria-hidden="true">·</span>
+          <span aria-hidden="true">·</span>
           <span>Closes {grant.deadlineLabel}</span>
         </p>
-        <h1 className="text-3xl font-display font-semibold text-ink tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-display font-semibold text-ink tracking-tight leading-tight">
           {isResubmission ? 'Revise & Resubmit Application' : grant.title}
         </h1>
         {existingApplication?.referenceCode && (
@@ -192,7 +193,7 @@ export function ApplicationWizard({
       )}
 
       {/* Stepper */}
-      <nav aria-label="Application steps" className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+      <nav aria-label="Application steps" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-6 sm:mb-8">
         {STEPS.map((s) => {
           const isCurrent = step === s.id;
           const isDone = step > s.id;
@@ -201,7 +202,7 @@ export function ApplicationWizard({
               key={s.id}
               type="button"
               onClick={() => setStep(s.id)}
-              className={`text-left px-4 py-3 rounded-lg border transition-colors cursor-pointer ${
+              className={`text-left px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg border transition-colors cursor-pointer min-w-0 ${
                 isCurrent
                   ? 'border-forest bg-forest-soft text-ink'
                   : isDone
@@ -223,7 +224,7 @@ export function ApplicationWizard({
       </nav>
 
       {/* Form Panel */}
-      <div className="bg-surface border border-line rounded-xl p-6 sm:p-8 space-y-6">
+      <div className="bg-surface border border-line rounded-xl p-4 sm:p-6 lg:p-8 space-y-6">
         {step === 1 && (
           <div className="space-y-6">
             <div>
@@ -240,10 +241,10 @@ export function ApplicationWizard({
               <div className="space-y-5 pb-6 border-b border-line">
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                   <span className="text-xs font-medium text-ink">
-                    All Grants by Category ({GRANT_PROGRAMS.length} programs)
+                    All Grants by Category ({grants.length} programs)
                   </span>
                   <div
-                    className="flex items-center gap-1.5 overflow-x-auto pb-1"
+                    className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full -mx-1 px-1 pb-1"
                     role="tablist"
                     aria-label="Filter grant categories"
                   >
@@ -278,7 +279,7 @@ export function ApplicationWizard({
                           {programs.length} {programs.length === 1 ? 'grant' : 'grants'}
                         </span>
                       </div>
-                      <div className="grid sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {programs.map((program) => {
                           const isSelected = program.id === grant.id;
                           return (
@@ -526,7 +527,7 @@ export function ApplicationWizard({
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
               <div>
                 <label htmlFor="app-phone" className="block text-sm font-medium text-ink mb-1.5">
                   Contact phone
@@ -594,7 +595,7 @@ export function ApplicationWizard({
             </div>
 
             <div>
-              <div className="flex items-baseline justify-between mb-1.5">
+              <div className="flex items-baseline justify-between gap-3 mb-1.5">
                 <label htmlFor="app-summary" className="text-sm font-medium text-ink">
                   Project summary &amp; implementation plan
                 </label>
@@ -617,7 +618,7 @@ export function ApplicationWizard({
             </div>
 
             <div>
-              <div className="flex items-baseline justify-between mb-1.5">
+              <div className="flex items-baseline justify-between gap-3 mb-1.5">
                 <label htmlFor="app-impact" className="text-sm font-medium text-ink">
                   Expected measurable outcomes
                 </label>
@@ -640,7 +641,7 @@ export function ApplicationWizard({
             </div>
 
             <div>
-              <div className="flex items-baseline justify-between mb-1.5">
+              <div className="flex items-baseline justify-between gap-3 mb-1.5">
                 <label htmlFor="app-budget" className="text-sm font-medium text-ink">
                   Itemized budget breakdown
                 </label>
@@ -744,13 +745,13 @@ export function ApplicationWizard({
         )}
 
         {/* Footer Controls */}
-        <div className="pt-6 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="pt-6 border-t border-line flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             {step > 1 && (
               <button
                 type="button"
                 onClick={() => setStep((s) => s - 1)}
-                className="px-4 py-2.5 text-sm font-medium text-ink border border-line rounded-lg hover:bg-subtle transition-colors whitespace-nowrap cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-4 py-2.5 text-sm font-medium text-ink border border-line rounded-lg hover:bg-subtle transition-colors whitespace-nowrap cursor-pointer"
               >
                 Previous
               </button>
@@ -760,7 +761,7 @@ export function ApplicationWizard({
                 type="button"
                 disabled={isSaving}
                 onClick={handleSaveDraft}
-                className="px-4 py-2.5 text-sm font-medium text-ink border border-line rounded-lg hover:bg-subtle transition-colors disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-4 py-2.5 text-sm font-medium text-ink border border-line rounded-lg hover:bg-subtle transition-colors disabled:opacity-60 whitespace-nowrap cursor-pointer"
               >
                 {isSaving ? 'Saving…' : 'Save Draft'}
               </button>
@@ -772,7 +773,7 @@ export function ApplicationWizard({
               <button
                 type="button"
                 onClick={() => setStep((s) => s + 1)}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap cursor-pointer"
               >
                 Continue
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -782,7 +783,7 @@ export function ApplicationWizard({
                 type="button"
                 disabled={isSaving}
                 onClick={handleSubmit}
-                className="px-6 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors disabled:opacity-60 whitespace-nowrap cursor-pointer"
               >
                 {isSaving
                   ? 'Submitting…'

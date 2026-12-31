@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updatePassword,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
@@ -29,6 +35,7 @@ import {
 } from './lib/firebase';
 import {
   type ActiveView,
+  type AdminTab,
   type ApplicationStatus,
   type EntityType,
   type FarmOperationType,
@@ -43,7 +50,9 @@ import {
   clampNumber,
   clampText,
   generateReferenceCode,
+  type AdminUserInput,
   type ApplicationDraftInput,
+  type GrantProgramInput,
 } from './lib/validation';
 import {
   AUTHORIZATION_FEE_DISCLOSURE,
@@ -60,21 +69,69 @@ import { AuthModal } from './components/AuthModal';
 import { ClientPortal } from './components/ClientPortal';
 import { ApplicationWizard } from './components/ApplicationWizard';
 import { GrantAwardPopup } from './components/GrantAwardPopup';
+import { AdminPanel } from './components/AdminPanel';
+import { AdminLoginView } from './components/AdminLoginView';
 import { WithdrawalModal } from './components/WithdrawalModal';
+
+function isAdminLoginPath(pathname: string): boolean {
+  return /^\/admin-login\/?$/i.test(pathname);
+}
+
+function isAdminPanelPath(pathname: string): boolean {
+  return /^\/admin\/?$/i.test(pathname);
+}
+
+function mapAdminAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: string }).code)
+      : '';
+  switch (code) {
+    case 'auth/operation-not-allowed':
+      return 'Email/Password sign-in is not enabled yet. Enable it in Firebase Console → Authentication → Sign-in method.';
+    case 'auth/user-not-found':
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+      return 'Invalid administrator email or password.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a few minutes and try again.';
+    case 'auth/weak-password':
+      return 'Choose a stronger password (at least 6–8 characters).';
+    case 'auth/requires-recent-login':
+      return 'Please sign out and sign in again before changing the password.';
+    default:
+      return err instanceof Error ? err.message : 'Authentication request failed.';
+  }
+}
 
 function FarmFundNowApp() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  const [activeView, setActiveView] = useState<ActiveView>('landing');
+  const [activeView, setActiveView] = useState<ActiveView>(() => {
+    const p = window.location.pathname;
+    if (isAdminLoginPath(p) || isAdminPanelPath(p)) return 'admin-login';
+    return 'landing';
+  });
   const [portalTab, setPortalTab] = useState<PortalTab>('applications');
+  const [adminTab, setAdminTab] = useState<AdminTab>('overview');
+  const [adminAuthBusy, setAdminAuthBusy] = useState(false);
+  const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
+  const [adminAuthInfo, setAdminAuthInfo] = useState<string | null>(null);
+
+  const [firestoreGrants, setFirestoreGrants] = useState<GrantProgram[] | null>(null);
+  const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
+  const [adminLoading, setAdminLoading] = useState(false);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [applications, setApplications] = useState<GrantApplication[]>([]);
   const [allApplications, setAllApplications] = useState<GrantApplication[]>([]);
   const [savedGrantIds, setSavedGrantIds] = useState<Set<string>>(new Set());
   const [loadingData, setLoadingData] = useState(false);
+
+  const grantsFromFirestore = firestoreGrants !== null && firestoreGrants.length > 0;
+  const activeGrants = grantsFromFirestore ? firestoreGrants : GRANT_PROGRAMS;
 
   // Modals & transient workflow state
   const [inspectedGrant, setInspectedGrant] = useState<GrantProgram | null>(null);
@@ -175,19 +232,11 @@ function FarmFundNowApp() {
         }
         setProfile(loadedProfile);
 
-        // 2. Check Admin status (bootstrapped verified email OR /admins/{uid})
-        let adminFlag =
+        // 2. Check Admin status (strictly verified admin@farmfundnow.com only)
+        const adminFlag =
           firebaseUser.emailVerified &&
           (firebaseUser.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
-      if (!adminFlag) {
-        try {
-          const adminDoc = await getDoc(doc(db, 'admins', uid));
-          adminFlag = adminDoc.exists();
-        } catch {
-          adminFlag = false;
-        }
-      }
-      setIsAdmin(adminFlag);
+        setIsAdmin(adminFlag);
 
       // 3. Load Saved Grants
       try {
@@ -235,10 +284,30 @@ function FarmFundNowApp() {
     return workPromise;
   }, []);
 
+  const loadPublicGrants = useCallback(async () => {
+    try {
+      const snap = await getDocs(query(collection(db, 'grants'), limit(100)));
+      const rows: GrantProgram[] = [];
+      snap.forEach((d) => {
+        const data = d.data() as Omit<GrantProgram, 'id'> & { id?: string };
+        rows.push({ ...data, id: d.id });
+      });
+      rows.sort((a, b) => a.deadline.localeCompare(b.deadline));
+      setFirestoreGrants(rows);
+    } catch {
+      // Keep bundled starter catalog visible if grants collection has not been readable yet.
+      setFirestoreGrants([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPublicGrants();
+  }, [loadPublicGrants]);
+
   const loadAdminQueue = useCallback(async () => {
     if (!isAdmin) return;
     try {
-      const snap = await getDocs(query(collection(db, 'applications'), limit(50)));
+      const snap = await getDocs(query(collection(db, 'applications'), limit(100)));
       const rows: GrantApplication[] = [];
       snap.forEach((d) => {
         rows.push({ id: d.id, ...(d.data() as Omit<GrantApplication, 'id'>) });
@@ -254,28 +323,100 @@ function FarmFundNowApp() {
     }
   }, [isAdmin]);
 
+  const loadAdminUsers = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const snap = await getDocs(query(collection(db, 'users'), limit(100)));
+      const rows: UserProfile[] = [];
+      snap.forEach((d) => {
+        rows.push(d.data() as UserProfile);
+      });
+      rows.sort((a, b) => {
+        const tA = a.updatedAt ? a.updatedAt.toMillis() : 0;
+        const tB = b.updatedAt ? b.updatedAt.toMillis() : 0;
+        return tB - tA;
+      });
+      setAdminUsers(rows);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'users');
+    }
+  }, [isAdmin]);
+
+  const loadAdminData = useCallback(async () => {
+    if (!isAdmin) return;
+    setAdminLoading(true);
+    try {
+      await Promise.all([loadAdminUsers(), loadAdminQueue(), loadPublicGrants()]);
+    } finally {
+      setAdminLoading(false);
+    }
+  }, [isAdmin, loadAdminUsers, loadAdminQueue, loadPublicGrants]);
+
+  const navigateUrl = useCallback((path: string, replace = false) => {
+    if (window.location.pathname === path) return;
+    if (replace) {
+      window.history.replaceState({}, '', path);
+    } else {
+      window.history.pushState({}, '', path);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const p = window.location.pathname;
+      if (isAdminLoginPath(p) || isAdminPanelPath(p)) {
+        setActiveView(isAdmin ? 'admin' : 'admin-login');
+      } else {
+        setActiveView('landing');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isAdmin]);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setAuthReady(true);
       if (firebaseUser) {
+        const verifiedAdmin =
+          firebaseUser.emailVerified &&
+          (firebaseUser.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
+        setIsAdmin(verifiedAdmin);
+        const onAdminRoute =
+          isAdminLoginPath(window.location.pathname) || isAdminPanelPath(window.location.pathname);
+        if (onAdminRoute && verifiedAdmin) {
+          setActiveView('admin');
+          navigateUrl('/admin', true);
+        }
         loadUserWorkspace(firebaseUser);
       } else {
         setProfile(null);
         setIsAdmin(false);
         setApplications([]);
         setAllApplications([]);
+        setAdminUsers([]);
         setSavedGrantIds(new Set());
+        setActiveView((prev) => {
+          if (prev === 'admin') {
+            navigateUrl('/admin-login', true);
+            return 'admin-login';
+          }
+          return prev;
+        });
       }
     });
     return unsubscribe;
-  }, [loadUserWorkspace]);
+  }, [loadUserWorkspace, navigateUrl]);
 
   useEffect(() => {
     if (activeView === 'portal' && portalTab === 'review' && isAdmin && user) {
       loadAdminQueue();
     }
-  }, [activeView, portalTab, isAdmin, user, loadAdminQueue]);
+    if (activeView === 'admin' && isAdmin && user) {
+      loadAdminData();
+    }
+  }, [activeView, portalTab, isAdmin, user, loadAdminQueue, loadAdminData]);
 
   const handleGoogleSignIn = async () => {
     setAuthBusy(true);
@@ -311,11 +452,15 @@ function FarmFundNowApp() {
 
   const handleSignOut = async () => {
     await signOut(auth);
+    setAdminAuthError(null);
+    setAdminAuthInfo(null);
+    navigateUrl('/');
     setActiveView('landing');
     showToast('Signed out', 'info');
   };
 
   const handleNavigateLanding = (sectionId?: string) => {
+    navigateUrl('/');
     setActiveView('landing');
     if (sectionId) {
       window.setTimeout(() => {
@@ -331,13 +476,122 @@ function FarmFundNowApp() {
       setAuthModalOpen(true);
       return;
     }
+    navigateUrl('/');
     setPortalTab(tab);
     setActiveView('portal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleAdminEmailSignIn = async (email: string, password: string) => {
+    setAdminAuthBusy(true);
+    setAdminAuthError(null);
+    setAdminAuthInfo(null);
+    try {
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      const signedInEmail = (result.user.email || '').toLowerCase();
+      if (signedInEmail !== ADMIN_EMAIL.toLowerCase()) {
+        await signOut(auth);
+        setAdminAuthError(`Only ${ADMIN_EMAIL} is authorized to access the admin panel.`);
+        return;
+      }
+      if (!result.user.emailVerified) {
+        setAdminAuthInfo(
+          `Please verify ${ADMIN_EMAIL} using the verification link in your inbox, then click "I Have Verified My Email".`,
+        );
+        return;
+      }
+      setIsAdmin(true);
+      setAdminTab('overview');
+      setActiveView('admin');
+      navigateUrl('/admin', true);
+      showToast('Signed in to Admin Panel');
+      await loadUserWorkspace(result.user);
+    } catch (err) {
+      setAdminAuthError(mapAdminAuthError(err));
+    } finally {
+      setAdminAuthBusy(false);
+    }
+  };
+
+  const handleSendAdminPasswordReset = async (): Promise<{ ok: boolean; error?: string }> => {
+    setAdminAuthBusy(true);
+    setAdminAuthError(null);
+    setAdminAuthInfo(null);
+    try {
+      await sendPasswordResetEmail(auth, ADMIN_EMAIL);
+      const msg = `Password reset link sent to ${ADMIN_EMAIL}. Check your inbox to set a new password.`;
+      setAdminAuthInfo(msg);
+      return { ok: true };
+    } catch (err) {
+      const msg = mapAdminAuthError(err);
+      setAdminAuthError(msg);
+      return { ok: false, error: msg };
+    } finally {
+      setAdminAuthBusy(false);
+    }
+  };
+
+  const handleChangeAdminPassword = async (
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const current = auth.currentUser;
+    if (!current || !current.email || current.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+      return { ok: false, error: 'You must be signed in as the administrator.' };
+    }
+    try {
+      const credential = EmailAuthProvider.credential(current.email, currentPassword);
+      await reauthenticateWithCredential(current, credential);
+      await updatePassword(current, newPassword);
+      showToast('Admin password updated');
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: mapAdminAuthError(err) };
+    }
+  };
+
+  const handleResendAdminVerification = async () => {
+    const current = auth.currentUser;
+    if (!current) return;
+    setAdminAuthBusy(true);
+    setAdminAuthError(null);
+    try {
+      await sendEmailVerification(current);
+      setAdminAuthInfo(`Verification email resent to ${ADMIN_EMAIL}.`);
+    } catch (err) {
+      setAdminAuthError(mapAdminAuthError(err));
+    } finally {
+      setAdminAuthBusy(false);
+    }
+  };
+
+  const handleCheckAdminVerification = async () => {
+    const current = auth.currentUser;
+    if (!current) return;
+    setAdminAuthBusy(true);
+    setAdminAuthError(null);
+    try {
+      await current.reload();
+      if (current.emailVerified && (current.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        await current.getIdToken(true);
+        setIsAdmin(true);
+        setAdminTab('overview');
+        setActiveView('admin');
+        navigateUrl('/admin', true);
+        showToast('Email verified. Welcome to the Admin Panel.');
+        await loadUserWorkspace(current);
+      } else {
+        setAdminAuthError('Email is still not verified. Open the link in your inbox and try again.');
+      }
+    } catch (err) {
+      setAdminAuthError(mapAdminAuthError(err));
+    } finally {
+      setAdminAuthBusy(false);
+    }
+  };
+
   const handleApplyGrant = (grant?: GrantProgram) => {
-    const targetGrant = grant || GRANT_PROGRAMS[0];
+    const targetGrant = grant || activeGrants[0] || GRANT_PROGRAMS[0];
     setInspectedGrant(null);
     if (!user) {
       setPendingGrant(targetGrant);
@@ -351,7 +605,7 @@ function FarmFundNowApp() {
   };
 
   const handleEditApplication = (app: GrantApplication) => {
-    const grant = GRANT_PROGRAMS.find((g) => g.id === app.grantId) || GRANT_PROGRAMS[0];
+    const grant = activeGrants.find((g) => g.id === app.grantId) || activeGrants[0] || GRANT_PROGRAMS[0];
     setWizardGrant(grant);
     setEditingApplication(app);
     setActiveView('apply');
@@ -672,6 +926,175 @@ function FarmFundNowApp() {
     }
   };
 
+  const handleAdminSaveUser = async (input: AdminUserInput, existingUid: string | null) => {
+    if (!user || !isAdmin) return;
+    const sanitized = {
+      email: clampText(input.email, FIELD_LIMITS.emailMax),
+      fullName: clampText(input.fullName, FIELD_LIMITS.fullNameMax),
+      farmName: clampText(input.farmName, FIELD_LIMITS.farmNameMax),
+      entityType: input.entityType,
+      state: clampText(input.state, FIELD_LIMITS.stateMax),
+      county: clampText(input.county, FIELD_LIMITS.countyMax),
+      phone: clampText(input.phone, FIELD_LIMITS.phoneMax),
+      totalAcres: clampNumber(input.totalAcres, 0, FIELD_LIMITS.maxAcres),
+      primaryOperation: input.primaryOperation,
+      yearsOperating: clampNumber(input.yearsOperating, 0, FIELD_LIMITS.maxYears),
+      beginningFarmer: Boolean(input.beginningFarmer),
+      organicCertified: Boolean(input.organicCertified),
+    };
+    try {
+      if (existingUid) {
+        await updateDoc(doc(db, 'users', existingUid), {
+          ...sanitized,
+          updatedAt: serverTimestamp(),
+        });
+        showToast('User profile updated');
+      } else {
+        const uid =
+          (input.uid && input.uid.trim()) ||
+          `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        await setDoc(doc(db, 'users', uid), {
+          uid,
+          ...sanitized,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        showToast('User profile created');
+      }
+      await loadAdminUsers();
+      if (existingUid === user.uid) {
+        await loadUserWorkspace(user);
+      }
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        existingUid ? OperationType.UPDATE : OperationType.CREATE,
+        existingUid ? `users/${existingUid}` : 'users',
+      );
+    }
+  };
+
+  const handleAdminDeleteUser = async (uid: string) => {
+    if (!user || !isAdmin || uid === user.uid) return;
+    try {
+      await deleteDoc(doc(db, 'users', uid));
+      setAdminUsers((prev) => prev.filter((u) => u.uid !== uid));
+      showToast('User profile deleted', 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `users/${uid}`);
+    }
+  };
+
+  const handleAdminSaveGrant = async (input: GrantProgramInput, isEditing: boolean) => {
+    if (!user || !isAdmin) return;
+    const sanitized = {
+      code: clampText(input.code.toUpperCase(), FIELD_LIMITS.grantCodeMax),
+      title: clampText(input.title, FIELD_LIMITS.grantTitleMax),
+      sponsor: clampText(input.sponsor, FIELD_LIMITS.grantSponsorMax),
+      sponsorType: input.sponsorType,
+      category: input.category,
+      fundingMin: clampNumber(input.fundingMin, 0, FIELD_LIMITS.maxAmount),
+      fundingMax: clampNumber(input.fundingMax, input.fundingMin, FIELD_LIMITS.maxAmount),
+      costSharePercent: clampNumber(input.costSharePercent, 0, 100),
+      deadline: clampText(input.deadline, 10),
+      deadlineLabel: clampText(input.deadlineLabel, FIELD_LIMITS.grantDeadlineLabelMax),
+      closingSoon: Boolean(input.closingSoon),
+      minAcres: clampNumber(input.minAcres, 0, FIELD_LIMITS.maxAcres),
+      maxYearsExperience:
+        input.maxYearsExperience === null
+          ? null
+          : clampNumber(input.maxYearsExperience, 0, FIELD_LIMITS.maxYears),
+      eligibleOperations: input.eligibleOperations.slice(0, 6),
+      summary: clampText(input.summary, FIELD_LIMITS.grantSummaryMax),
+      description: clampText(input.description, FIELD_LIMITS.grantDescriptionMax),
+      eligibilityHighlights: input.eligibilityHighlights
+        .slice(0, FIELD_LIMITS.grantListMax)
+        .map((line) => clampText(line, FIELD_LIMITS.grantListItemMax)),
+      requiredDocuments: input.requiredDocuments
+        .slice(0, FIELD_LIMITS.grantListMax)
+        .map((line) => clampText(line, FIELD_LIMITS.grantListItemMax)),
+      imageUrl: clampText(input.imageUrl, FIELD_LIMITS.grantImageUrlMax),
+      imageAlt: clampText(input.imageAlt, FIELD_LIMITS.grantImageAltMax),
+      motif: input.motif,
+    };
+    const grantId = clampText(input.id, FIELD_LIMITS.idMax);
+    try {
+      if (isEditing) {
+        await updateDoc(doc(db, 'grants', grantId), {
+          ...sanitized,
+          updatedAt: serverTimestamp(),
+        });
+        showToast('Grant program updated');
+      } else {
+        await setDoc(doc(db, 'grants', grantId), {
+          id: grantId,
+          ...sanitized,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        showToast('Grant program created');
+      }
+      await loadPublicGrants();
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        isEditing ? OperationType.UPDATE : OperationType.CREATE,
+        `grants/${grantId}`,
+      );
+    }
+  };
+
+  const handleAdminDeleteGrant = async (grantId: string) => {
+    if (!user || !isAdmin) return;
+    try {
+      await deleteDoc(doc(db, 'grants', grantId));
+      await loadPublicGrants();
+      showToast('Grant program deleted', 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `grants/${grantId}`);
+    }
+  };
+
+  const handleSeedStarterGrants = async () => {
+    if (!user || !isAdmin) return;
+    try {
+      await Promise.all(
+        GRANT_PROGRAMS.map((grant) =>
+          setDoc(doc(db, 'grants', grant.id), {
+            id: grant.id,
+            code: grant.code,
+            title: grant.title,
+            sponsor: grant.sponsor,
+            sponsorType: grant.sponsorType,
+            category: grant.category,
+            fundingMin: grant.fundingMin,
+            fundingMax: grant.fundingMax,
+            costSharePercent: grant.costSharePercent,
+            deadline: grant.deadline,
+            deadlineLabel: grant.deadlineLabel,
+            closingSoon: grant.closingSoon,
+            minAcres: grant.minAcres,
+            maxYearsExperience: grant.maxYearsExperience,
+            eligibleOperations: grant.eligibleOperations,
+            summary: grant.summary,
+            description: grant.description,
+            eligibilityHighlights: grant.eligibilityHighlights,
+            requiredDocuments: grant.requiredDocuments,
+            imageUrl: grant.imageUrl || '',
+            imageAlt: grant.imageAlt || '',
+            motif: grant.motif,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }),
+        ),
+      );
+      await loadPublicGrants();
+      showToast('Starter grant programs imported to database');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'grants');
+    }
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center">
@@ -684,7 +1107,6 @@ function FarmFundNowApp() {
     <div className="min-h-screen bg-canvas text-ink">
       <Header
         user={user}
-        isAdmin={isAdmin}
         activeView={activeView}
         onNavigateLanding={handleNavigateLanding}
         onOpenPortal={handleOpenPortal}
@@ -699,6 +1121,7 @@ function FarmFundNowApp() {
       {activeView === 'landing' && (
         <LandingView
           user={user}
+          grants={activeGrants}
           savedGrantIds={savedGrantIds}
           onToggleSave={handleToggleSaveGrant}
           onInspectGrant={(grant) => setInspectedGrant(grant)}
@@ -719,6 +1142,7 @@ function FarmFundNowApp() {
           isAdmin={isAdmin}
           loadingData={loadingData}
           profile={profile}
+          grants={activeGrants}
           applications={applications}
           allApplications={allApplications}
           savedGrantIds={savedGrantIds}
@@ -733,9 +1157,54 @@ function FarmFundNowApp() {
         />
       )}
 
+      {activeView === 'admin-login' && (
+        <AdminLoginView
+          isBusy={adminAuthBusy}
+          errorMessage={adminAuthError}
+          infoMessage={adminAuthInfo}
+          needsEmailVerification={Boolean(
+            user &&
+              (user.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase() &&
+              !user.emailVerified,
+          )}
+          onSignIn={handleAdminEmailSignIn}
+          onSendResetEmail={async () => {
+            await handleSendAdminPasswordReset();
+          }}
+          onResendVerification={handleResendAdminVerification}
+          onCheckVerification={handleCheckAdminVerification}
+          onSignOut={handleSignOut}
+          onBackHome={() => handleNavigateLanding()}
+        />
+      )}
+
+      {activeView === 'admin' && user && isAdmin && (
+        <AdminPanel
+          currentAdminUid={user.uid}
+          activeTab={adminTab}
+          onChangeTab={setAdminTab}
+          users={adminUsers}
+          grants={activeGrants}
+          grantsFromFirestore={grantsFromFirestore}
+          applications={allApplications}
+          loading={adminLoading}
+          onBackToPortal={() => handleOpenPortal('applications')}
+          onRefresh={loadAdminData}
+          onSaveUser={handleAdminSaveUser}
+          onDeleteUser={handleAdminDeleteUser}
+          onSaveGrant={handleAdminSaveGrant}
+          onDeleteGrant={handleAdminDeleteGrant}
+          onSeedStarterGrants={handleSeedStarterGrants}
+          onUpdateApplication={handleAdminUpdateApplication}
+          onChangeAdminPassword={handleChangeAdminPassword}
+          onSendAdminPasswordReset={handleSendAdminPasswordReset}
+        />
+      )}
+
       {activeView === 'apply' && user && wizardGrant && (
         <ApplicationWizard
           grant={wizardGrant}
+          grants={activeGrants}
           existingApplication={editingApplication}
           profile={profile}
           isSaving={isSavingApplication}
@@ -778,6 +1247,7 @@ function FarmFundNowApp() {
 
       <GrantAwardPopup
         enabled={activeView === 'landing' && !inspectedGrant && !authModalOpen}
+        grants={activeGrants}
         onInspectGrant={(grant) => setInspectedGrant(grant)}
       />
 

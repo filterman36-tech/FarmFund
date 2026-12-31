@@ -39,7 +39,7 @@ export function AuthModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-surface border border-line rounded-xl shadow-2xl p-7 sm:p-8"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-surface border border-line rounded-xl shadow-2xl p-5 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-5">

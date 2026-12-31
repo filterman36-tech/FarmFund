@@ -19,7 +19,6 @@ import {
   type PortalTab,
   type UserProfile,
 } from '../types';
-import { GRANT_PROGRAMS } from '../data/grants';
 import {
   FIELD_LIMITS,
   STATUS_META,
@@ -35,6 +34,7 @@ interface ClientPortalProps {
   isAdmin: boolean;
   loadingData: boolean;
   profile: UserProfile | null;
+  grants: GrantProgram[];
   applications: GrantApplication[];
   allApplications: GrantApplication[];
   savedGrantIds: Set<string>;
@@ -69,6 +69,7 @@ export function ClientPortal({
   isAdmin,
   loadingData,
   profile,
+  grants,
   applications,
   allApplications,
   savedGrantIds,
@@ -125,8 +126,8 @@ export function ClientPortal({
   }, [profile]);
 
   const savedPrograms = useMemo(
-    () => GRANT_PROGRAMS.filter((g) => savedGrantIds.has(g.id)),
-    [savedGrantIds],
+    () => grants.filter((g) => savedGrantIds.has(g.id)),
+    [grants, savedGrantIds],
   );
 
   const filteredApplications = useMemo(() => {
@@ -193,18 +194,18 @@ export function ClientPortal({
   ];
 
   return (
-    <main className="max-w-7xl mx-auto px-6 py-8 sm:py-10">
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 lg:py-10">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-line">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs text-muted mb-1">Applicant Workspace</p>
-          <h1 className="text-3xl font-display font-semibold text-ink tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-display font-semibold text-ink tracking-tight break-words">
             {profile?.farmName || profile?.fullName || 'Grower Portal'}
           </h1>
         </div>
         <button
           type="button"
           onClick={() => onStartNewGrant()}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+          className="w-full min-[420px]:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
         >
           <FilePlus2 className="w-4 h-4" aria-hidden="true" />
           New Application
@@ -212,37 +213,37 @@ export function ClientPortal({
       </div>
 
       {/* 4-column Portal KPI strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 py-6 border-b border-line">
-        <div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 py-5 sm:py-6 border-b border-line">
+        <div className="min-w-0">
           <p className="text-xs text-muted">Total Applications</p>
-          <p className="font-mono text-2xl font-medium text-ink tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-medium text-ink tabular-nums mt-1">
             {metrics.total}
           </p>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs text-muted">Active in Review</p>
-          <p className="font-mono text-2xl font-medium text-ink tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-medium text-ink tabular-nums mt-1">
             {metrics.activeInReview}
           </p>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs text-muted">Approved Funding</p>
-          <p className="font-mono text-2xl font-medium text-forest tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-medium text-forest tabular-nums mt-1 break-words">
             {formatCurrency(metrics.approvedAmount)}
           </p>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs text-muted">Saved Programs</p>
-          <p className="font-mono text-2xl font-medium text-ink tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-medium text-ink tabular-nums mt-1">
             {metrics.savedCount}
           </p>
         </div>
       </div>
 
       {/* Layout Grid: Sidebar nav + Main pane */}
-      <div className="grid lg:grid-cols-12 gap-8 pt-8">
-        <aside className="lg:col-span-3">
-          <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0" aria-label="Portal sections">
+      <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 pt-6 sm:pt-8">
+        <aside className="lg:col-span-3 min-w-0">
+          <nav className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-2 lg:pb-0" aria-label="Portal sections">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -270,7 +271,7 @@ export function ClientPortal({
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="font-display text-xl font-semibold text-ink">My Applications</h2>
-                <div className="flex items-center gap-1 p-1 bg-subtle rounded-lg overflow-x-auto">
+                <div className="flex items-center gap-1 p-1 bg-subtle rounded-lg overflow-x-auto no-scrollbar w-full sm:w-auto max-w-full">
                   {(['all', 'draft', 'submitted', 'under_review', 'needs_info', 'approved'] as const).map(
                     (st) => (
                       <button
@@ -320,7 +321,118 @@ export function ClientPortal({
                 </div>
               ) : (
                 <div className="bg-surface border border-line rounded-xl overflow-hidden">
-                  <div className="overflow-x-auto">
+                  {/* Mobile card list */}
+                  <div className="md:hidden divide-y divide-line">
+                    {filteredApplications.map((app) => {
+                      const meta = STATUS_META[app.status];
+                      const isConfirming = confirmAction?.id === app.id;
+                      return (
+                        <div key={app.id} className="p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedApp(app)}
+                                className="text-left font-medium text-sm text-ink hover:text-forest transition-colors cursor-pointer block leading-snug"
+                              >
+                                {app.projectTitle || 'Untitled Draft'}
+                              </button>
+                              <p className="text-xs text-muted mt-0.5 truncate">{app.grantTitle}</p>
+                            </div>
+                            <span className={`text-xs whitespace-nowrap shrink-0 ${meta.colorClass}`}>
+                              {meta.label}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+                            <span className="font-mono font-medium text-ink tabular-nums">
+                              {formatCurrency(app.requestedAmount)}
+                            </span>
+                            <span className="font-mono text-muted tabular-nums">
+                              {app.referenceCode} · {formatDate(app.updatedAt)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-line/70 text-xs font-medium">
+                            {isConfirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (confirmAction.type === 'delete') {
+                                      await onDeleteDraft(app.id);
+                                    } else {
+                                      await onWithdrawApplication(app.id);
+                                    }
+                                    setConfirmAction(null);
+                                  }}
+                                  className="text-red-700 hover:underline cursor-pointer py-1"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmAction(null)}
+                                  className="text-muted hover:text-ink cursor-pointer py-1"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                {app.status === 'draft' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => onEditApplication(app)}
+                                      className="text-forest hover:underline cursor-pointer py-1"
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmAction({ type: 'delete', id: app.id })}
+                                      className="text-muted hover:text-red-700 cursor-pointer py-1 inline-flex items-center gap-1"
+                                      aria-label={`Delete draft ${app.referenceCode}`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                      Delete
+                                    </button>
+                                  </>
+                                )}
+                                {app.status === 'needs_info' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onEditApplication(app)}
+                                    className="text-harvest hover:underline cursor-pointer py-1"
+                                  >
+                                    Revise
+                                  </button>
+                                )}
+                                {app.status !== 'draft' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedApp(app)}
+                                    className="text-ink hover:text-forest hover:underline cursor-pointer py-1"
+                                  >
+                                    View
+                                  </button>
+                                )}
+                                {['submitted', 'under_review', 'needs_info'].includes(app.status) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmAction({ type: 'withdraw', id: app.id })}
+                                    className="text-muted hover:text-red-700 cursor-pointer py-1"
+                                  >
+                                    Withdraw
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-line bg-canvas text-xs text-muted">
@@ -469,33 +581,33 @@ export function ClientPortal({
                   {savedPrograms.map((grant) => (
                     <div
                       key={grant.id}
-                      className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs text-muted">
                           {grant.category}
                           <span className="mx-1.5" aria-hidden="true">·</span>
                           Closes {grant.deadlineLabel}
                         </p>
-                        <h3 className="font-display text-lg font-semibold text-ink mt-1">
+                        <h3 className="font-display text-lg font-semibold text-ink mt-1 leading-snug">
                           {grant.title}
                         </h3>
                         <p className="font-mono text-xs text-forest tabular-nums mt-1">
                           {formatCurrency(grant.fundingMin)} – {formatCurrency(grant.fundingMax)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 w-full sm:w-auto">
                         <button
                           type="button"
                           onClick={() => onToggleSaveGrant(grant)}
-                          className="px-3.5 py-2 text-xs font-medium text-muted border border-line rounded-lg hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+                          className="flex-1 sm:flex-none min-h-[40px] px-3.5 py-2 text-xs font-medium text-muted border border-line rounded-lg hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
                         >
                           Remove
                         </button>
                         <button
                           type="button"
                           onClick={() => onStartNewGrant(grant)}
-                          className="px-4 py-2 text-xs font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap cursor-pointer"
+                          className="flex-1 sm:flex-none min-h-[40px] px-4 py-2 text-xs font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap cursor-pointer"
                         >
                           Apply Online
                         </button>
@@ -510,7 +622,7 @@ export function ClientPortal({
           {activeTab === 'profile' && (
             <form
               onSubmit={handleProfileSubmit}
-              className="bg-surface border border-line rounded-xl p-6 sm:p-8 space-y-6"
+              className="bg-surface border border-line rounded-xl p-4 sm:p-6 lg:p-8 space-y-6"
             >
               <div>
                 <h2 className="font-display text-xl font-semibold text-ink">Farm Profile</h2>
@@ -599,7 +711,7 @@ export function ClientPortal({
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
                 <div>
                   <label htmlFor="prof-state" className="block text-sm font-medium text-ink mb-1.5">
                     State
@@ -717,7 +829,7 @@ export function ClientPortal({
                 <button
                   type="submit"
                   disabled={isSavingProfile}
-                  className="px-6 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors disabled:opacity-60 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {isSavingProfile ? 'Saving Profile…' : 'Save Farm Profile'}
                 </button>
@@ -743,7 +855,43 @@ export function ClientPortal({
                 </div>
               ) : (
                 <div className="bg-surface border border-line rounded-xl overflow-hidden">
-                  <div className="overflow-x-auto">
+                  {/* Mobile card list */}
+                  <div className="md:hidden divide-y divide-line">
+                    {allApplications.map((app) => (
+                      <div key={app.id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium text-sm text-ink truncate">
+                              {app.farmName || 'Unnamed Farm'}
+                            </p>
+                            <p className="text-xs text-muted truncate">{app.applicantEmail}</p>
+                          </div>
+                          <span className={`text-xs whitespace-nowrap shrink-0 ${STATUS_META[app.status].colorClass}`}>
+                            {STATUS_META[app.status].label}
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-sm text-ink leading-snug">
+                            {app.projectTitle || 'Untitled Draft'}
+                          </p>
+                          <p className="font-mono text-xs text-muted">{app.referenceCode}</p>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 pt-2 border-t border-line/70">
+                          <span className="font-mono text-xs font-medium text-ink tabular-nums">
+                            {formatCurrency(app.requestedAmount)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openReviewModal(app)}
+                            className="text-xs font-medium text-forest hover:underline cursor-pointer py-1"
+                          >
+                            Review
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-line bg-canvas text-xs text-muted">
@@ -801,21 +949,21 @@ export function ClientPortal({
       {/* Application Detail Modal */}
       {selectedApp && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-[2px] p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
           onClick={() => setSelectedApp(null)}
         >
           <div
-            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-line rounded-xl shadow-2xl p-6 sm:p-8 space-y-6"
+            className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-surface border border-line rounded-xl shadow-2xl p-5 sm:p-8 space-y-5 sm:space-y-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <p className="font-mono text-xs text-muted tabular-nums">
                   {selectedApp.referenceCode} · {STATUS_META[selectedApp.status].label}
                 </p>
-                <h3 className="font-display text-2xl font-semibold text-ink mt-1">
+                <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink mt-1 break-words leading-tight">
                   {selectedApp.projectTitle || 'Untitled Draft'}
                 </h3>
                 <p className="text-sm text-muted mt-0.5">{selectedApp.grantTitle}</p>
@@ -824,7 +972,7 @@ export function ClientPortal({
                 type="button"
                 onClick={() => setSelectedApp(null)}
                 aria-label="Close application details"
-                className="p-2 text-muted hover:text-ink rounded-lg hover:bg-subtle cursor-pointer"
+                className="p-2 text-muted hover:text-ink rounded-lg hover:bg-subtle cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -837,7 +985,7 @@ export function ClientPortal({
               </div>
             )}
 
-            <dl className="grid grid-cols-2 gap-4 py-4 border-y border-line text-sm">
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-y border-line text-sm">
               <div>
                 <dt className="text-xs text-muted">Requested Amount</dt>
                 <dd className="font-mono font-medium text-ink tabular-nums mt-0.5">
@@ -907,20 +1055,20 @@ export function ClientPortal({
       {/* Admin Review Decision Modal */}
       {reviewApp && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-[2px] p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
           onClick={() => setReviewApp(null)}
         >
           <form
             onSubmit={submitReview}
-            className="w-full max-w-xl max-h-[88vh] overflow-y-auto bg-surface border border-line rounded-xl shadow-2xl p-6 sm:p-8 space-y-5"
+            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto bg-surface border border-line rounded-xl shadow-2xl p-5 sm:p-8 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <p className="font-mono text-xs text-muted">{reviewApp.referenceCode}</p>
-                <h3 className="font-display text-xl font-semibold text-ink mt-1">
+                <h3 className="font-display text-lg sm:text-xl font-semibold text-ink mt-1 break-words leading-tight">
                   Review: {reviewApp.projectTitle || 'Untitled Draft'}
                 </h3>
                 <p className="text-xs text-muted mt-0.5">
@@ -931,7 +1079,7 @@ export function ClientPortal({
                 type="button"
                 onClick={() => setReviewApp(null)}
                 aria-label="Close review modal"
-                className="p-2 text-muted hover:text-ink rounded-lg hover:bg-subtle cursor-pointer"
+                className="p-2 text-muted hover:text-ink rounded-lg hover:bg-subtle cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -976,18 +1124,18 @@ export function ClientPortal({
               />
             </div>
 
-            <div className="pt-4 border-t border-line flex justify-end gap-3">
+            <div className="pt-4 border-t border-line flex flex-col-reverse sm:flex-row justify-end gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setReviewApp(null)}
-                className="px-4 py-2 text-sm font-medium text-ink border border-line rounded-lg hover:bg-subtle cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 text-sm font-medium text-ink border border-line rounded-lg hover:bg-subtle cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isUpdatingReview}
-                className="px-5 py-2 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] px-5 py-2 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover disabled:opacity-60 cursor-pointer"
               >
                 {isUpdatingReview ? 'Saving…' : 'Save Decision'}
               </button>

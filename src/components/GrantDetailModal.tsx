@@ -32,18 +32,18 @@ export function GrantDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-[2px] p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-[2px] p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="grant-detail-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-surface border border-line rounded-xl shadow-2xl"
+        className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto bg-surface border border-line rounded-xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative">
-          <GrantArtwork grant={grant} className="h-52 sm:h-64" />
+          <GrantArtwork grant={grant} className="h-44 sm:h-60" />
           <button
             type="button"
             onClick={onClose}
@@ -54,7 +54,7 @@ export function GrantDetailModal({
           </button>
         </div>
 
-        <div className="p-6 sm:p-8 space-y-7">
+        <div className="p-5 sm:p-8 space-y-6 sm:space-y-7">
           <div>
             <p className="text-xs text-muted flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
               <span>{grant.category}</span>

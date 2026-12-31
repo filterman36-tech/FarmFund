@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, Bookmark, Search } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { GRANT_CATEGORIES, type GrantCategory, type GrantProgram } from '../types';
-import { GRANT_PROGRAMS, HERO_IMAGE_URL, IMPACT_STORIES } from '../data/grants';
+import { HERO_IMAGE_URL, IMPACT_STORIES } from '../data/grants';
 import { formatCurrency } from '../lib/validation';
 import { GrantArtwork } from './GrantArtwork';
 import { EligibilityChecker } from './EligibilityChecker';
 
 interface LandingViewProps {
   user: FirebaseUser | null;
+  grants: GrantProgram[];
   savedGrantIds: Set<string>;
   onToggleSave: (grant: GrantProgram) => void;
   onInspectGrant: (grant: GrantProgram) => void;
@@ -21,6 +22,7 @@ type SortOption = 'deadline' | 'award' | 'match';
 
 export function LandingView({
   user,
+  grants,
   savedGrantIds,
   onToggleSave,
   onInspectGrant,
@@ -35,7 +37,7 @@ export function LandingView({
 
   const filteredGrants = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    const list = GRANT_PROGRAMS.filter((grant) => {
+    const list = grants.filter((grant) => {
       if (selectedCategory !== 'All' && grant.category !== selectedCategory) return false;
       if (!q) return true;
       return (
@@ -52,7 +54,7 @@ export function LandingView({
       if (sortBy === 'match') return a.costSharePercent - b.costSharePercent;
       return a.deadline.localeCompare(b.deadline);
     });
-  }, [selectedCategory, searchTerm, sortBy]);
+  }, [grants, selectedCategory, searchTerm, sortBy]);
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -61,29 +63,29 @@ export function LandingView({
   return (
     <main>
       {/* Hero Section */}
-      <section className="max-w-7xl mx-auto px-6 pt-10 pb-12 sm:pt-14 sm:pb-16">
-        <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div className="lg:col-span-5 flex flex-col justify-center py-2">
-            <p className="text-xs font-medium text-forest mb-4">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-10 sm:pt-12 sm:pb-14 lg:pt-14 lg:pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+          <div className="lg:col-span-5 flex flex-col justify-center py-1 sm:py-2 min-w-0">
+            <p className="text-xs font-medium text-forest mb-3 sm:mb-4">
               2027 Agricultural Funding Cycle
             </p>
             <h1
               className="font-display font-semibold text-ink tracking-tight leading-[1.08]"
-              style={{ fontSize: 'clamp(2.35rem, 4.1vw, 3.65rem)' }}
+              style={{ fontSize: 'clamp(2rem, 4.1vw, 3.65rem)' }}
             >
               Direct grants for working farms and ranches.
             </h1>
-            <p className="text-base text-muted leading-relaxed mt-5 max-w-[52ch]">
+            <p className="text-sm sm:text-base text-muted leading-relaxed mt-4 sm:mt-5 max-w-[52ch]">
               Browse verified federal, state, and private agricultural programs. Build your grower
               profile once, draft proposals at your own pace, and apply online with live status
               tracking from review to award.
             </p>
 
-            <div className="flex flex-wrap items-center gap-5 mt-8">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-5 mt-7 sm:mt-8">
               <button
                 type="button"
                 onClick={() => scrollToSection('grants')}
-                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer w-full min-[420px]:w-auto"
               >
                 Browse Open Grants
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -98,7 +100,7 @@ export function LandingView({
             </div>
           </div>
 
-          <div className="lg:col-span-7 relative min-h-[300px] sm:min-h-[380px] lg:min-h-[440px] rounded-xl overflow-hidden bg-subtle">
+          <div className="lg:col-span-7 relative h-[220px] sm:h-[340px] lg:h-full lg:min-h-[440px] rounded-xl overflow-hidden bg-subtle">
             {!heroImgFailed ? (
               <img
                 src={HERO_IMAGE_URL}
@@ -135,7 +137,7 @@ export function LandingView({
           </div>
           <div>
             <p className="font-mono text-2xl sm:text-3xl font-medium text-ink tabular-nums">
-              {GRANT_PROGRAMS.length} Programs
+              {grants.length} Programs
             </p>
             <p className="text-xs text-muted mt-1">Currently accepting online filings</p>
           </div>
@@ -155,17 +157,17 @@ export function LandingView({
       </section>
 
       {/* Grant Programs Catalog */}
-      <section id="grants" className="max-w-7xl mx-auto px-6 py-16 sm:py-20 border-t border-line">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+      <section id="grants" className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 border-t border-line">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 sm:gap-6 mb-8 sm:mb-10">
           <div>
             <p className="text-xs font-medium text-forest mb-2">Funding Directory</p>
-            <h2 className="text-3xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
+            <h2 className="text-2xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
               Open Agricultural Grants
             </h2>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="relative">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+            <div className="relative flex-1 sm:flex-none">
               <Search
                 className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
@@ -176,7 +178,7 @@ export function LandingView({
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search programs or sponsors"
                 aria-label="Search agricultural grants"
-                className="w-full sm:w-64 pl-9 pr-3.5 py-2 text-sm bg-surface border border-line rounded-lg text-ink placeholder:text-muted/80"
+                className="w-full sm:w-64 pl-9 pr-3.5 py-2.5 sm:py-2 text-sm bg-surface border border-line rounded-lg text-ink placeholder:text-muted/80"
               />
             </div>
 
@@ -184,7 +186,7 @@ export function LandingView({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Sort grant programs"
-              className="px-3.5 py-2 text-sm bg-surface border border-line rounded-lg text-ink"
+              className="px-3.5 py-2.5 sm:py-2 text-sm bg-surface border border-line rounded-lg text-ink"
             >
               <option value="deadline">Deadline Soonest</option>
               <option value="award">Highest Max Award</option>
@@ -195,7 +197,7 @@ export function LandingView({
 
         {/* Interactive category filter controls */}
         <div
-          className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-8"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-2 mb-8"
           role="tablist"
           aria-label="Filter grants by category"
         >
@@ -238,13 +240,13 @@ export function LandingView({
             </button>
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6">
             {filteredGrants.map((grant) => {
               const isSaved = savedGrantIds.has(grant.id);
               return (
                 <article
                   key={grant.id}
-                  className="group bg-surface border border-line rounded-xl overflow-hidden flex flex-col transition-colors hover:border-forest/40"
+                  className="group bg-surface border border-line rounded-xl overflow-hidden flex flex-col min-w-0 transition-colors hover:border-forest/40"
                 >
                   <button
                     type="button"
@@ -254,8 +256,8 @@ export function LandingView({
                     <GrantArtwork grant={grant} className="aspect-[4/3]" />
                   </button>
 
-                  <div className="p-5 flex-1 flex flex-col">
-                    <p className="text-xs text-muted flex items-center gap-1.5 mb-2">
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col min-w-0">
+                    <p className="text-xs text-muted flex items-center gap-1.5 mb-2 min-w-0">
                       <span className="truncate">{grant.category}</span>
                       <span aria-hidden="true">·</span>
                       <span className="shrink-0">{grant.sponsorType}</span>
@@ -274,13 +276,13 @@ export function LandingView({
                     </p>
 
                     <div className="mt-5 pt-4 border-t border-line space-y-1.5">
-                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
                         <span className="text-muted">Award</span>
                         <span className="font-mono font-medium text-ink tabular-nums">
                           {formatCurrency(grant.fundingMin)} – {formatCurrency(grant.fundingMax)}
                         </span>
                       </div>
-                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
                         <span className="text-muted">Deadline</span>
                         <span
                           className={`font-mono tabular-nums ${
@@ -326,10 +328,10 @@ export function LandingView({
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="max-w-7xl mx-auto px-6 py-20 border-t border-line">
-        <div className="max-w-2xl mb-12">
+      <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 border-t border-line">
+        <div className="max-w-2xl mb-10 sm:mb-12">
           <p className="text-xs font-medium text-forest mb-2">Application Process</p>
-          <h2 className="text-3xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
+          <h2 className="text-2xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
             From farm profile to funding decision in three clear steps
           </h2>
         </div>
@@ -370,24 +372,25 @@ export function LandingView({
 
       {/* Interactive Eligibility Checker */}
       <EligibilityChecker
+        grants={grants}
         onApplyGrant={onApplyGrant}
         onInspectGrant={onInspectGrant}
       />
 
       {/* Grower Stories / Proof of Impact */}
-      <section className="max-w-7xl mx-auto px-6 py-20 border-t border-line">
-        <div className="max-w-2xl mb-12">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 border-t border-line">
+        <div className="max-w-2xl mb-10 sm:mb-12">
           <p className="text-xs font-medium text-forest mb-2">Funded Operations</p>
-          <h2 className="text-3xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
+          <h2 className="text-2xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
             Measured outcomes from previous cycles
           </h2>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-12">
           {IMPACT_STORIES.map((story) => (
             <figure
               key={story.id}
-              className="bg-surface border border-line rounded-xl p-8 flex flex-col justify-between"
+              className="bg-surface border border-line rounded-xl p-6 sm:p-8 flex flex-col justify-between min-w-0"
             >
               <div>
                 <p className="text-xs text-muted mb-4">
@@ -395,7 +398,7 @@ export function LandingView({
                   <span className="mx-1.5" aria-hidden="true">·</span>
                   <span className="font-mono text-forest">{story.metric}</span>
                 </p>
-                <blockquote className="font-display text-xl text-ink leading-snug">
+                <blockquote className="font-display text-lg sm:text-xl text-ink leading-snug">
                   “{story.quote}”
                 </blockquote>
               </div>
@@ -415,10 +418,10 @@ export function LandingView({
       </section>
 
       {/* Frequently Asked Questions (matches FAQPage JSON-LD) */}
-      <section id="faq" className="max-w-4xl mx-auto px-6 py-20 border-t border-line">
-        <div className="mb-10">
+      <section id="faq" className="max-w-4xl mx-auto px-4 sm:px-6 py-14 sm:py-20 border-t border-line">
+        <div className="mb-8 sm:mb-10">
           <p className="text-xs font-medium text-forest mb-2">Applicant FAQ</p>
-          <h2 className="text-3xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
+          <h2 className="text-2xl sm:text-4xl font-display font-semibold text-ink tracking-tight">
             Frequently asked questions
           </h2>
         </div>
@@ -472,10 +475,10 @@ export function LandingView({
       </section>
 
       {/* Closing Call to Action & Quiet Footer */}
-      <footer className="bg-ink text-white mt-12">
-        <div className="max-w-7xl mx-auto px-6 py-16 border-b border-white/15 flex flex-col md:flex-row md:items-end justify-between gap-8">
+      <footer className="bg-ink text-white mt-8 sm:mt-12 pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-b border-white/15 flex flex-col md:flex-row md:items-end justify-between gap-6 sm:gap-8">
           <div className="max-w-xl">
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+            <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-white">
               Ready to fund your next season’s project?
             </h2>
             <p className="text-sm text-white/75 mt-3 leading-relaxed">
@@ -486,14 +489,14 @@ export function LandingView({
           <button
             type="button"
             onClick={user ? onOpenPortal : onOpenAuth}
-            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-ink bg-white rounded-lg hover:bg-forest-soft transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-ink bg-white rounded-lg hover:bg-forest-soft transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto w-full min-[420px]:w-auto"
           >
             {user ? 'Go to My Applications' : 'Create Free Account'}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="max-w-7xl mx-auto px-6 py-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6 text-xs text-white/70">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6 text-xs text-white/70">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="font-display text-base font-semibold text-white">FarmFundNow</span>
             <button type="button" onClick={() => scrollToSection('grants')} className="hover:text-white transition-colors cursor-pointer">

@@ -336,6 +336,175 @@
         "updatedAt"
       ]
     },
+    "GrantProgram": {
+      "title": "GrantProgram",
+      "description": "Public agricultural grant program catalog record managed exclusively by verified administrators.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document identifier for the grant program."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Program code, e.g., FFN-WR-2027."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140,
+          "description": "Display title of the grant program."
+        },
+        "sponsor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Funding organization or agency name."
+        },
+        "sponsorType": {
+          "type": "string",
+          "enum": ["Federal", "State", "Private Foundation", "Cooperative Fund"],
+          "description": "Classification of the grant sponsor."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Irrigation & Water",
+            "Soil Health",
+            "Greenhouse & Tech",
+            "Livestock & Pasture",
+            "Beginning Farmers",
+            "Renewable Energy"
+          ],
+          "description": "Primary funding category."
+        },
+        "fundingMin": {
+          "type": "number",
+          "description": "Minimum award amount in USD (0 to 5,000,000)."
+        },
+        "fundingMax": {
+          "type": "number",
+          "description": "Maximum award amount in USD (fundingMin to 5,000,000)."
+        },
+        "costSharePercent": {
+          "type": "number",
+          "description": "Required applicant cost-share percentage (0 to 100)."
+        },
+        "deadline": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Application deadline in ISO YYYY-MM-DD format."
+        },
+        "deadlineLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "description": "Formatted closing date displayed to applicants."
+        },
+        "closingSoon": {
+          "type": "boolean",
+          "description": "Highlights grants closing soon."
+        },
+        "minAcres": {
+          "type": "number",
+          "description": "Minimum managed acreage required (0 to 1,000,000)."
+        },
+        "maxYearsExperience": {
+          "type": "number",
+          "description": "Optional maximum years farming (null or 0 to 150)."
+        },
+        "eligibleOperations": {
+          "type": "array",
+          "description": "Up to 6 eligible agricultural operation types."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300,
+          "description": "Short summary card text."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 2000,
+          "description": "Full program description."
+        },
+        "eligibilityHighlights": {
+          "type": "array",
+          "description": "Up to 12 concise eligibility highlights."
+        },
+        "requiredDocuments": {
+          "type": "array",
+          "description": "Up to 12 required supporting document names."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional relative or HTTPS image URL."
+        },
+        "imageAlt": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Accessible alt text for the image."
+        },
+        "motif": {
+          "type": "string",
+          "enum": [
+            "irrigation",
+            "soil",
+            "greenhouse",
+            "pasture",
+            "seed",
+            "solar",
+            "coldchain",
+            "watershed"
+          ],
+          "description": "Fallback artwork motif identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when grant record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when grant record was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "title",
+        "sponsor",
+        "sponsorType",
+        "category",
+        "fundingMin",
+        "fundingMax",
+        "costSharePercent",
+        "deadline",
+        "deadlineLabel",
+        "closingSoon",
+        "minAcres",
+        "maxYearsExperience",
+        "eligibleOperations",
+        "summary",
+        "description",
+        "eligibilityHighlights",
+        "requiredDocuments",
+        "imageUrl",
+        "imageAlt",
+        "motif",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "AdminRole": {
       "title": "AdminRole",
       "description": "Read-only marker document designating a grant review administrator.",
@@ -363,6 +532,10 @@
     "/applications/{applicationId}": {
       "schema": { "$ref": "#/entities/GrantApplication" },
       "description": "Online agricultural grant applications scoped strictly to owner or verified admin."
+    },
+    "/grants/{grantId}": {
+      "schema": { "$ref": "#/entities/GrantProgram" },
+      "description": "Public agricultural grant catalog readable by visitors and writable only by verified administrators."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRole" },

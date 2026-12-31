@@ -1,5 +1,12 @@
 import type { Timestamp } from 'firebase/firestore';
-import type { ApplicationStatus, EntityType, FarmOperationType } from '../types';
+import type {
+  ApplicationStatus,
+  EntityType,
+  FarmOperationType,
+  GrantCategory,
+  GrantMotif,
+  SponsorType,
+} from '../types';
 
 // Constants synchronized verbatim with firebase-blueprint.json and firestore.rules
 export const FIELD_LIMITS = {
@@ -13,6 +20,15 @@ export const FIELD_LIMITS = {
   primaryCommodityMax: 100,
   projectTitleMax: 140,
   grantTitleMax: 140,
+  grantCodeMax: 24,
+  grantSponsorMax: 140,
+  grantDeadlineLabelMax: 40,
+  grantSummaryMax: 300,
+  grantDescriptionMax: 2000,
+  grantListMax: 12,
+  grantListItemMax: 300,
+  grantImageUrlMax: 300,
+  grantImageAltMax: 200,
   grantCategoryMax: 60,
   projectSummaryMax: 2000,
   expectedImpactMax: 1500,
@@ -29,6 +45,10 @@ export const PATTERNS = {
   id: /^[a-zA-Z0-9_\-]+$/,
   phone: /^[0-9+()\-\s.]*$/,
   referenceCode: /^FFN-[0-9]{4}-[A-Z0-9]{4,8}$/,
+  grantCode: /^[A-Z0-9\-]+$/,
+  isoDate: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  safeImageUrl: /^(\/|https:\/\/).*/,
+  email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
 } as const;
 
 export const US_STATES = [
@@ -226,6 +246,154 @@ export function validateProfileInput(input: {
   }
   if (input.yearsOperating < 0 || input.yearsOperating > FIELD_LIMITS.maxYears) {
     errors.yearsOperating = 'Enter years between 0 and 150.';
+  }
+  return errors;
+}
+
+export interface AdminUserInput {
+  uid?: string;
+  email: string;
+  fullName: string;
+  farmName: string;
+  entityType: EntityType;
+  state: string;
+  county: string;
+  phone: string;
+  totalAcres: number;
+  primaryOperation: FarmOperationType;
+  yearsOperating: number;
+  beginningFarmer: boolean;
+  organicCertified: boolean;
+}
+
+export function validateAdminUserInput(
+  input: AdminUserInput,
+  isCreating: boolean,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (isCreating && input.uid && input.uid.trim()) {
+    const trimmedUid = input.uid.trim();
+    if (trimmedUid.length > FIELD_LIMITS.idMax || !PATTERNS.id.test(trimmedUid)) {
+      errors.uid = 'ID must be 1–128 letters, digits, underscores, or hyphens.';
+    }
+  }
+  const email = input.email.trim();
+  if (!email || email.length < 3 || email.length > FIELD_LIMITS.emailMax || !PATTERNS.email.test(email)) {
+    errors.email = 'Enter a valid email address.';
+  }
+  if (input.fullName.trim().length < 1 || input.fullName.trim().length > FIELD_LIMITS.fullNameMax) {
+    errors.fullName = 'Full name is required (max 120 characters).';
+  }
+  if (input.farmName.trim().length > FIELD_LIMITS.farmNameMax) {
+    errors.farmName = `Keep farm name under ${FIELD_LIMITS.farmNameMax} characters.`;
+  }
+  if (input.phone && !PATTERNS.phone.test(input.phone)) {
+    errors.phone = 'Use only digits, spaces, parentheses, +, -, or periods.';
+  }
+  if (input.phone.length > FIELD_LIMITS.phoneMax) {
+    errors.phone = `Keep phone under ${FIELD_LIMITS.phoneMax} characters.`;
+  }
+  if (input.totalAcres < 0 || input.totalAcres > FIELD_LIMITS.maxAcres) {
+    errors.totalAcres = 'Enter acres between 0 and 1,000,000.';
+  }
+  if (input.yearsOperating < 0 || input.yearsOperating > FIELD_LIMITS.maxYears) {
+    errors.yearsOperating = 'Enter years between 0 and 150.';
+  }
+  return errors;
+}
+
+export interface GrantProgramInput {
+  id: string;
+  code: string;
+  title: string;
+  sponsor: string;
+  sponsorType: SponsorType;
+  category: GrantCategory;
+  fundingMin: number;
+  fundingMax: number;
+  costSharePercent: number;
+  deadline: string;
+  deadlineLabel: string;
+  closingSoon: boolean;
+  minAcres: number;
+  maxYearsExperience: number | null;
+  eligibleOperations: FarmOperationType[];
+  summary: string;
+  description: string;
+  eligibilityHighlights: string[];
+  requiredDocuments: string[];
+  imageUrl: string;
+  imageAlt: string;
+  motif: GrantMotif;
+}
+
+export function slugifyGrantId(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
+export function formatDeadlineLabel(isoDate: string): string {
+  if (!PATTERNS.isoDate.test(isoDate)) return isoDate;
+  return formatDate(isoDate);
+}
+
+export function validateGrantInput(input: GrantProgramInput): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const id = input.id.trim();
+  if (!id || id.length > FIELD_LIMITS.idMax || !PATTERNS.id.test(id)) {
+    errors.id = 'Grant ID must use only letters, numbers, hyphens, or underscores.';
+  }
+  const code = input.code.trim().toUpperCase();
+  if (code.length < 2 || code.length > FIELD_LIMITS.grantCodeMax || !PATTERNS.grantCode.test(code)) {
+    errors.code = 'Code must be 2–24 uppercase letters, numbers, or hyphens (e.g. FFN-WR-2027).';
+  }
+  if (input.title.trim().length < 3 || input.title.trim().length > FIELD_LIMITS.grantTitleMax) {
+    errors.title = 'Title must be 3–140 characters.';
+  }
+  if (input.sponsor.trim().length < 2 || input.sponsor.trim().length > FIELD_LIMITS.grantSponsorMax) {
+    errors.sponsor = 'Sponsor must be 2–140 characters.';
+  }
+  if (input.fundingMin < 0 || input.fundingMin > FIELD_LIMITS.maxAmount) {
+    errors.fundingMin = 'Minimum award must be between $0 and $5,000,000.';
+  }
+  if (input.fundingMax < input.fundingMin || input.fundingMax > FIELD_LIMITS.maxAmount) {
+    errors.fundingMax = 'Maximum award must be at least the minimum (up to $5,000,000).';
+  }
+  if (input.costSharePercent < 0 || input.costSharePercent > 100) {
+    errors.costSharePercent = 'Cost-share must be between 0% and 100%.';
+  }
+  if (!PATTERNS.isoDate.test(input.deadline.trim())) {
+    errors.deadline = 'Choose a valid YYYY-MM-DD deadline date.';
+  }
+  if (input.minAcres < 0 || input.minAcres > FIELD_LIMITS.maxAcres) {
+    errors.minAcres = 'Minimum acres must be between 0 and 1,000,000.';
+  }
+  if (
+    input.maxYearsExperience !== null &&
+    (input.maxYearsExperience < 0 || input.maxYearsExperience > FIELD_LIMITS.maxYears)
+  ) {
+    errors.maxYearsExperience = 'Max years must be empty or between 0 and 150.';
+  }
+  if (input.eligibleOperations.length < 1 || input.eligibleOperations.length > 6) {
+    errors.eligibleOperations = 'Select at least one eligible operation type.';
+  }
+  if (input.summary.trim().length < 10 || input.summary.trim().length > FIELD_LIMITS.grantSummaryMax) {
+    errors.summary = 'Summary must be 10–300 characters.';
+  }
+  if (
+    input.description.trim().length < 20 ||
+    input.description.trim().length > FIELD_LIMITS.grantDescriptionMax
+  ) {
+    errors.description = 'Description must be 20–2,000 characters.';
+  }
+  if (input.imageUrl.trim() && !PATTERNS.safeImageUrl.test(input.imageUrl.trim())) {
+    errors.imageUrl = 'Image URL must start with "/" or "https://".';
+  }
+  if (input.imageUrl.trim().length > FIELD_LIMITS.grantImageUrlMax) {
+    errors.imageUrl = `Image URL must be under ${FIELD_LIMITS.grantImageUrlMax} characters.`;
   }
   return errors;
 }

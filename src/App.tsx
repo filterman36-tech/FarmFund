@@ -45,6 +45,12 @@ import {
   generateReferenceCode,
   type ApplicationDraftInput,
 } from './lib/validation';
+import {
+  AUTHORIZATION_FEE_DISCLOSURE,
+  AUTHORIZATION_FEE_RATE,
+  computeAuthorizationFee,
+  generateFeeReceiptCode,
+} from './lib/fees';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { LandingView } from './components/LandingView';
@@ -53,6 +59,7 @@ import { AuthModal } from './components/AuthModal';
 import { ClientPortal } from './components/ClientPortal';
 import { ApplicationWizard } from './components/ApplicationWizard';
 import { GrantAwardPopup } from './components/GrantAwardPopup';
+import { WithdrawalModal } from './components/WithdrawalModal';
 
 function FarmFundNowApp() {
   const [authReady, setAuthReady] = useState(false);
@@ -78,6 +85,10 @@ function FarmFundNowApp() {
   const [wizardGrant, setWizardGrant] = useState<GrantProgram | null>(null);
   const [editingApplication, setEditingApplication] = useState<GrantApplication | null>(null);
   const [isSavingApplication, setIsSavingApplication] = useState(false);
+
+  // Withdrawal / authorization fee gate
+  const [withdrawalApp, setWithdrawalApp] = useState<GrantApplication | null>(null);
+  const [isFeeBusy, setIsFeeBusy] = useState(false);
 
   const [toast, setToast] = useState<{ text: string; tone: 'success' | 'info' } | null>(null);
   const inFlightWorkspaceRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -435,6 +446,13 @@ function FarmFundNowApp() {
           submittedAt: isSubmitting ? serverTimestamp() : null,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
+          // Authorization fee ledger fields (populated on payment, defaults here).
+          authorizationFeeRate: 0,
+          authorizationFeeCents: 0,
+          totalChargeCents: 0,
+          feeStatus: 'unpaid',
+          feePaidAt: null,
+          fundsReleased: false,
         });
       }
 
@@ -482,6 +500,80 @@ function FarmFundNowApp() {
       showToast('Application withdrawn', 'info');
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `applications/${appId}`);
+    }
+  };
+
+  /** Stage 1: record the authorization fee, gate funds release behind it. */
+  const handlePayAuthorizationFee = async (app: GrantApplication) => {
+    if (!user) return;
+    if (app.status !== 'approved') {
+      showToast('Only approved applications can be funded.', 'info');
+      return;
+    }
+    if (app.feeStatus === 'paid') {
+      showToast('Authorization fee already paid.', 'info');
+      return;
+    }
+    setIsFeeBusy(true);
+    const breakdown = computeAuthorizationFee(app.requestedAmount);
+    try {
+      // Immutable audit record first — a failed app update still leaves a trail.
+      await setDoc(doc(db, 'withdrawals', `wth_${app.id}`), {
+        applicationId: app.id,
+        ownerUid: user.uid,
+        referenceCode: app.referenceCode,
+        grantId: app.grantId,
+        grantTitle: clampText(app.grantTitle, FIELD_LIMITS.grantTitleMax),
+        grantAmountCents: breakdown.amountCents,
+        authorizationFeeCents: breakdown.feeCents,
+        authorizationFeeRate: AUTHORIZATION_FEE_RATE,
+        authorizationFeeRateBps: Math.round(AUTHORIZATION_FEE_RATE * 10_000),
+        totalChargeCents: breakdown.totalCents,
+        disclosureText: AUTHORIZATION_FEE_DISCLOSURE,
+        receiptCode: generateFeeReceiptCode(),
+        method: 'recorded',
+        paidAt: serverTimestamp(),
+      });
+
+      await updateDoc(doc(db, 'applications', app.id), {
+        authorizationFeeRate: AUTHORIZATION_FEE_RATE,
+        authorizationFeeCents: breakdown.feeCents,
+        totalChargeCents: breakdown.totalCents,
+        feeStatus: 'paid',
+        feePaidAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      await loadUserWorkspace(user);
+      showToast('Authorization fee recorded. Grant funds cleared for release.');
+      setWithdrawalApp(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `applications/${app.id}`);
+    } finally {
+      setIsFeeBusy(false);
+    }
+  };
+
+  /** Stage 2: funds release, only reachable once the fee is paid. */
+  const handleReleaseGrantFunds = async (app: GrantApplication) => {
+    if (!user) return;
+    if (app.feeStatus !== 'paid') {
+      showToast('Pay the authorization fee first.', 'info');
+      return;
+    }
+    setIsFeeBusy(true);
+    try {
+      await updateDoc(doc(db, 'applications', app.id), {
+        fundsReleased: true,
+        updatedAt: serverTimestamp(),
+      });
+      await loadUserWorkspace(user);
+      showToast('Grant funds released.');
+      setWithdrawalApp(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `applications/${app.id}`);
+    } finally {
+      setIsFeeBusy(false);
     }
   };
 
@@ -608,6 +700,7 @@ function FarmFundNowApp() {
           onToggleSaveGrant={handleToggleSaveGrant}
           onSaveProfile={handleSaveProfile}
           onAdminUpdateApplication={handleAdminUpdateApplication}
+          onOpenWithdrawal={(app) => setWithdrawalApp(app)}
         />
       )}
 
@@ -643,6 +736,16 @@ function FarmFundNowApp() {
         onClose={() => setAuthModalOpen(false)}
         onGoogleSignIn={handleGoogleSignIn}
       />
+
+      {withdrawalApp && (
+        <WithdrawalModal
+          application={withdrawalApp}
+          isBusy={isFeeBusy}
+          onClose={() => setWithdrawalApp(null)}
+          onPayFee={handlePayAuthorizationFee}
+          onReleaseFunds={handleReleaseGrantFunds}
+        />
+      )}
 
       <GrantAwardPopup
         enabled={activeView === 'landing' && !inspectedGrant && !authModalOpen}

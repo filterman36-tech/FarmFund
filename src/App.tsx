@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notifyNewApplication } from './lib/telegram';
 import {
   onAuthStateChanged,
   signInWithPopup,

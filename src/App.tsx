@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { notifyNewApplication } from './lib/telegram';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -52,6 +51,7 @@ import {
   computeAuthorizationFee,
   generateFeeReceiptCode,
 } from './lib/fees';
+import { notifyNewApplication } from './lib/telegram';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { LandingView } from './components/LandingView';
@@ -398,6 +398,7 @@ function FarmFundNowApp() {
     if (!user || !wizardGrant) return;
     setIsSavingApplication(true);
     const isSubmitting = mode === 'submit';
+    const referenceCode = editingApplication?.referenceCode ?? generateReferenceCode();
 
     const sanitizedBase = {
       farmName: clampText(input.farmName, FIELD_LIMITS.farmNameMax),
@@ -437,7 +438,7 @@ function FarmFundNowApp() {
         await setDoc(ref, {
           applicantUid: user.uid,
           applicantEmail: clampText(user.email || '', FIELD_LIMITS.emailMax),
-          referenceCode: generateReferenceCode(),
+          referenceCode,
           grantId: wizardGrant.id,
           grantTitle: clampText(wizardGrant.title, FIELD_LIMITS.grantTitleMax),
           grantCategory: clampText(wizardGrant.category, FIELD_LIMITS.grantCategoryMax),
@@ -455,6 +456,33 @@ function FarmFundNowApp() {
           feePaidAt: null,
           fundsReleased: false,
         });
+      }
+
+      if (isSubmitting) {
+        const notice = await notifyNewApplication({
+          referenceCode,
+          grantCode: wizardGrant.code,
+          grantTitle: wizardGrant.title,
+          requestedAmount: sanitizedBase.requestedAmount,
+          matchingAmount: sanitizedBase.matchingAmount,
+          completionMonths: sanitizedBase.completionMonths,
+          farmName: sanitizedBase.farmName,
+          entityType: sanitizedBase.entityType,
+          state: sanitizedBase.state,
+          county: sanitizedBase.county,
+          contactPhone: sanitizedBase.contactPhone,
+          primaryCommodity: sanitizedBase.primaryCommodity,
+          yearsOperating: sanitizedBase.yearsOperating,
+          acresAffected: sanitizedBase.acresAffected,
+          projectTitle: sanitizedBase.projectTitle,
+          projectSummary: sanitizedBase.projectSummary,
+          expectedImpact: sanitizedBase.expectedImpact,
+          budgetBreakdown: sanitizedBase.budgetBreakdown,
+          applicantEmail: user.email || '',
+        });
+        if (!notice.ok && notice.error !== 'not configured') {
+          showToast('Application submitted, but the Telegram alert failed.', 'info');
+        }
       }
 
       await loadUserWorkspace(user);

@@ -33,6 +33,8 @@ export type ApplicationStatus =
   | 'declined'
   | 'withdrawn';
 
+export type FeeStatus = 'unpaid' | 'paid';
+
 export const ENTITY_TYPES: EntityType[] = [
   'Sole Proprietorship',
   'Family LLC / Partnership',
@@ -115,6 +117,16 @@ export interface GrantApplication {
   submittedAt: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+  /** Rate snapshot at the moment the fee was quoted, e.g. 0.025. */
+  authorizationFeeRate: number;
+  /** Recorded authorization fee in integer cents. Stored separately from the grant amount for audit. */
+  authorizationFeeCents: number;
+  /** amountCents + feeCents, in integer cents. */
+  totalChargeCents: number;
+  feeStatus: FeeStatus;
+  feePaidAt: Timestamp | null;
+  /** True once grant funds have actually been released. */
+  fundsReleased: boolean;
 }
 
 export interface GrantProgram {
